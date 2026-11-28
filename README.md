@@ -1,8 +1,8 @@
-# lead-router
+# AI Lead Assistant
 
-Multi-channel lead intake, qualification and CRM routing with **n8n**, **PostgreSQL** and an LLM.
+An AI assistant **connected to your CRM**: it collects leads from several channels, stores them in PostgreSQL without duplicates, talks to each person to qualify them (answering with the company's own knowledge), and hands qualified leads off to the CRM and the right person on the team. Built with **n8n**, **PostgreSQL** and an LLM.
 
-> Work in progress. Fictional company and synthetic data only.
+> Work in progress. Fictional company (Lunadent, a dental clinic group) and synthetic data only.
 
 ## Run it locally
 

@@ -1,4 +1,7 @@
-# lead-router: local stack.
+# Compose project name: also prefixes the container and volume names
+name: ai-lead-assistant
+
+# ai-lead-assistant: local stack.
 # `docker compose up -d` starts two services on your machine:
 #   - postgres: the database where leads are stored (the "source of truth")
 #   - n8n:      the workflow tool that receives, qualifies and routes the leads
