@@ -1,0 +1,141 @@
+{
+  "name": "Lead · Save",
+  "nodes": [
+    {
+      "id": "795c083f-af85-432f-9dd8-437a16e7c18c",
+      "name": "When called by an intake",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "cc2ede4e-9712-4aed-a7c9-203e86010289",
+      "name": "Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Input: one lead already mapped by its channel to\n// { name, email, phone, city, message, source_channel, raw }\nconst b = $json;\n\n// Email: trimmed and lowercase, or null\nconst email = (b.email || '').trim().toLowerCase() || null;\n\n// Phone: keep digits and a leading +; assume Spain (+34) for 9-digit numbers\nlet phone = (b.phone || '').replace(/[^\\d+]/g, '');\nif (/^\\d{9}$/.test(phone)) phone = '+34' + phone;\nelse if (/^0034\\d{9}$/.test(phone)) phone = '+' + phone.slice(2);\nif (!/^\\+\\d{8,15}$/.test(phone)) phone = null;\n\nreturn {\n  full_name: (b.name || '').trim().replace(/\\s+/g, ' ') || null,\n  email,\n  phone,\n  city: (b.city || '').trim() || null,\n  message: (b.message || '').trim() || null,\n  source_channel: b.source_channel,\n  raw: b.raw ?? null,\n};\n"
+      }
+    },
+    {
+      "id": "6c41dad9-3aa4-4b6d-99f8-77aaab2ec904",
+      "name": "Upsert lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  -- n8n may send empty text instead of null: turn '' into NULL\n  SELECT NULLIF($1, '') AS email, NULLIF($2, '') AS phone, NULLIF($3, '') AS full_name,\n         NULLIF($4, '') AS city,  NULLIF($5, '') AS message, $6 AS source_channel\n),\nexisting AS (\n  -- Same person if the email OR the phone already exists\n  SELECT l.id FROM leads l, input i\n  WHERE (i.email IS NOT NULL AND lower(l.email) = i.email)\n     OR (i.phone IS NOT NULL AND l.phone = i.phone)\n  LIMIT 1\n),\nupdated AS (\n  -- Known person: count the new contact and only fill in missing data\n  UPDATE leads SET\n    times_seen   = times_seen + 1,\n    last_seen_at = now(),\n    full_name    = COALESCE(leads.full_name, i.full_name),\n    email        = COALESCE(leads.email, i.email),\n    phone        = COALESCE(leads.phone, i.phone),\n    city         = COALESCE(leads.city, i.city)\n  FROM input i\n  WHERE leads.id = (SELECT id FROM existing)\n  RETURNING leads.id, false AS is_new\n),\ninserted AS (\n  -- New person\n  INSERT INTO leads (full_name, email, phone, city, message, source_channel)\n  SELECT full_name, email, phone, city, message, source_channel FROM input\n  WHERE NOT EXISTS (SELECT 1 FROM existing)\n  RETURNING id, true AS is_new\n)\nSELECT * FROM updated UNION ALL SELECT * FROM inserted;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.email, $json.phone, $json.full_name, $json.city, $json.message, $json.source_channel] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "203b7c45-0a10-4d92-a4e4-d4d1313f39a7",
+      "name": "Log event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_events (lead_id, event_type, channel, payload)\nVALUES ($1::uuid, $2, $3, $4::jsonb);\n",
+        "options": {
+          "queryReplacement": "={{ [$json.id, $json.is_new ? 'received' : 'duplicate', $('Normalize').item.json.source_channel, JSON.stringify($('Normalize').item.json.raw)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "4a8b6b1b-30a1-4f36-b5fe-14f03bd6d0f7",
+      "name": "Return result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// What the calling intake workflow receives back\nconst r = $('Upsert lead').item.json;\nreturn { lead_id: r.id, is_new: r.is_new };\n"
+      }
+    }
+  ],
+  "connections": {
+    "When called by an intake": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Upsert lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert lead": {
+      "main": [
+        [
+          {
+            "node": "Log event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log event": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

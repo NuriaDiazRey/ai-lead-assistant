@@ -1,10 +1,10 @@
 {
-  "name": "Intake Â· Web form",
+  "name": "Intake · Web form",
   "nodes": [
     {
-      "id": "7e115e38-d528-41b4-b5ea-e2261589efd4",
+      "id": "51b17755-1309-423e-93e0-9281efb0b61a",
       "name": "Webhook",
-      "webhookId": "94510112-91e0-480d-898b-0798dc8fd3e3",
+      "webhookId": "d3b7258c-1b27-4b51-b051-d464684d910d",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -19,8 +19,8 @@
       }
     },
     {
-      "id": "52df4620-31bd-4caf-9a7b-df1f1ffd259d",
-      "name": "Normalize",
+      "id": "5f1fab50-5e51-44b5-b143-a01a4b171407",
+      "name": "Map web fields",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -29,67 +29,51 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const b = $json.body ?? $json;\n\n// Email: trimmed and lowercase, or null\nconst email = (b.email || '').trim().toLowerCase() || null;\n\n// Phone: keep digits and a leading +; assume Spain (+34) for 9-digit numbers\nlet phone = (b.phone || '').replace(/[^\\d+]/g, '');\nif (/^\\d{9}$/.test(phone)) phone = '+34' + phone;\nelse if (/^0034\\d{9}$/.test(phone)) phone = '+' + phone.slice(2);\nif (!/^\\+\\d{8,15}$/.test(phone)) phone = null;\n\nreturn {\n  full_name: (b.name || '').trim().replace(/\\s+/g, ' ') || null,\n  email,\n  phone,\n  city: (b.city || '').trim() || null,\n  message: (b.message || '').trim() || null,\n  source_channel: 'web',\n  raw: b,\n};\n"
+        "jsCode": "// Web form fields -> common lead format\nconst b = $json.body ?? $json;\nreturn {\n  name: b.name, email: b.email, phone: b.phone, city: b.city, message: b.message,\n  source_channel: 'web', raw: b,\n};\n"
       }
     },
     {
-      "id": "59056e4e-e8a0-43dc-b09b-513bcc516d71",
-      "name": "Upsert lead",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "id": "940522b6-a6de-4aa0-8414-1ff9f97d3ff6",
+      "name": "Save lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
       "position": [
         480,
         0
       ],
       "parameters": {
-        "operation": "executeQuery",
-        "query": "WITH input AS (\n  -- n8n may send empty text instead of null: turn '' into NULL\n  SELECT NULLIF($1, '') AS email, NULLIF($2, '') AS phone, NULLIF($3, '') AS full_name,\n         NULLIF($4, '') AS city,  NULLIF($5, '') AS message, $6 AS source_channel\n),\nexisting AS (\n  SELECT l.id FROM leads l, input i\n  WHERE (i.email IS NOT NULL AND lower(l.email) = i.email)\n     OR (i.phone IS NOT NULL AND l.phone = i.phone)\n  LIMIT 1\n),\nupdated AS (\n  UPDATE leads SET\n    times_seen   = times_seen + 1,\n    last_seen_at = now(),\n    full_name    = COALESCE(leads.full_name, i.full_name),\n    email        = COALESCE(leads.email, i.email),\n    phone        = COALESCE(leads.phone, i.phone),\n    city         = COALESCE(leads.city, i.city)\n  FROM input i\n  WHERE leads.id = (SELECT id FROM existing)\n  RETURNING leads.id, false AS is_new\n),\ninserted AS (\n  INSERT INTO leads (full_name, email, phone, city, message, source_channel)\n  SELECT full_name, email, phone, city, message, source_channel FROM input\n  WHERE NOT EXISTS (SELECT 1 FROM existing)\n  RETURNING id, true AS is_new\n)\nSELECT * FROM updated UNION ALL SELECT * FROM inserted;\n",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "PKU2uSlVLR6lcvvh",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
         "options": {
-          "queryReplacement": "={{ [$json.email, $json.phone, $json.full_name, $json.city, $json.message, $json.source_channel] }}"
-        }
-      },
-      "credentials": {
-        "postgres": {
-          "id": "TEfOxiaziOze2ONg",
-          "name": "Lead router DB"
+          "waitForSubWorkflow": true
         }
       }
     },
     {
-      "id": "4c497988-0efe-483c-a97d-c1064a358b1e",
-      "name": "Log event",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "id": "85cd4f78-6548-4eb3-ad87-52bbca1e2e4b",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
       "position": [
         720,
         0
       ],
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO lead_events (lead_id, event_type, channel, payload)\nVALUES ($1::uuid, $2, 'web', $3::jsonb);\n",
-        "options": {
-          "queryReplacement": "={{ [$json.id, $json.is_new ? 'received' : 'duplicate', JSON.stringify($('Normalize').item.json.raw)] }}"
-        }
-      },
-      "credentials": {
-        "postgres": {
-          "id": "TEfOxiaziOze2ONg",
-          "name": "Lead router DB"
-        }
-      }
-    },
-    {
-      "id": "b7bc4968-133f-4481-96df-56d7325e8c88",
-      "name": "Respond",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        960,
-        0
-      ],
-      "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { ok: true, lead_id: $('Upsert lead').item.json.id, is_new: $('Upsert lead').item.json.is_new } }}",
+        "responseBody": "={{ { ok: true, lead_id: $json.lead_id, is_new: $json.is_new } }}",
         "options": {
           "responseCode": 200
         }
@@ -101,36 +85,25 @@
       "main": [
         [
           {
-            "node": "Normalize",
+            "node": "Map web fields",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Normalize": {
+    "Map web fields": {
       "main": [
         [
           {
-            "node": "Upsert lead",
+            "node": "Save lead",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Upsert lead": {
-      "main": [
-        [
-          {
-            "node": "Log event",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Log event": {
+    "Save lead": {
       "main": [
         [
           {

@@ -1,0 +1,121 @@
+{
+  "name": "Intake · TikTok Lead Gen",
+  "nodes": [
+    {
+      "id": "7f8d480a-c530-426e-8c3d-e70a26f63cd3",
+      "name": "Webhook",
+      "webhookId": "8e25ca1c-8fd0-43d1-ba9d-b4682b05a2a0",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead/tiktok",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "67bc53d7-0ac8-49a6-b15f-8f6c7ebf147f",
+      "name": "Map tiktok fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// TikTok Lead Generation (simplified payload) -> common lead format\n// answers is a list like [{ field_name: 'email', value: '...' }]\nconst b = $json.body ?? $json;\nconst a = Object.fromEntries((b.answers || []).map(x => [x.field_name, x.value]));\nreturn {\n  name: a.name, email: a.email, phone: a.phone_number, city: a.city, message: a.comments,\n  source_channel: 'tiktok', raw: b,\n};\n"
+      }
+    },
+    {
+      "id": "7015d077-a03a-4b2b-9a58-fc7718168737",
+      "name": "Save lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "PKU2uSlVLR6lcvvh",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b9484d96-0f2a-4f17-9f5e-dba05b339076",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, lead_id: $json.lead_id, is_new: $json.is_new } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Map tiktok fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map tiktok fields": {
+      "main": [
+        [
+          {
+            "node": "Save lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

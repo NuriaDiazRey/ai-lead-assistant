@@ -1,0 +1,121 @@
+{
+  "name": "Intake · Meta Lead Ads",
+  "nodes": [
+    {
+      "id": "afadd7ab-3e9b-4ba0-a903-e2a22e2b01e6",
+      "name": "Webhook",
+      "webhookId": "400762b7-f944-4744-8647-8b4975c7672c",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead/meta",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0d0d138-afbe-4f2e-8b2f-a92e3ae916d3",
+      "name": "Map meta fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Meta Lead Ads (lead object from the Graph API) -> common lead format\n// field_data is a list like [{ name: 'email', values: ['...'] }]\nconst b = $json.body ?? $json;\nconst f = Object.fromEntries((b.field_data || []).map(x => [x.name, (x.values || [])[0]]));\nconst treatment = f.que_tratamiento_te_interesa;\nreturn {\n  name: f.full_name, email: f.email, phone: f.phone_number, city: f.city,\n  message: treatment ? `Treatment of interest: ${treatment}` : null,\n  source_channel: 'meta', raw: b,\n};\n"
+      }
+    },
+    {
+      "id": "56606d27-4add-4788-b819-6591256d40e9",
+      "name": "Save lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "PKU2uSlVLR6lcvvh",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "8a01172e-952e-49fd-a119-69b05c0bb60e",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, lead_id: $json.lead_id, is_new: $json.is_new } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Map meta fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map meta fields": {
+      "main": [
+        [
+          {
+            "node": "Save lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
