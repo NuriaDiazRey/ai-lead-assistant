@@ -1,0 +1,2 @@
+# Store all text files with Unix line endings (LF), whatever the OS
+* text=auto eol=lf

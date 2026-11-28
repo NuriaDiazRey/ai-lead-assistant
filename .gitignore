@@ -1,0 +1,12 @@
+# Secrets: real keys and passwords live only in .env on your machine
+.env
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Private working notes (Spanish plan and assistant context): not part of the public repo
+PLAN.md
+CLAUDE.md

@@ -1,0 +1,44 @@
+# lead-router: local stack.
+# `docker compose up -d` starts two services on your machine:
+#   - postgres: the database where leads are stored (the "source of truth")
+#   - n8n:      the workflow tool that receives, qualifies and routes the leads
+# Values written as ${...} come from the .env file (never committed).
+
+services:
+  postgres:
+    image: postgres:17.12-alpine          # pinned version: same result on every machine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5433:5432"                       # host 5433 -> container 5432 (5433 avoids clashing with another local Postgres)
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # keeps the data when the container is recreated
+    healthcheck:                          # n8n waits until the database really accepts connections
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  n8n:
+    image: n8nio/n8n:2.49.8               # pinned to the current stable release
+    restart: unless-stopped
+    ports:
+      - "5678:5678"                       # open http://localhost:5678
+    environment:
+      GENERIC_TIMEZONE: ${TIMEZONE}
+      TZ: ${TIMEZONE}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}   # encrypts the credentials saved inside n8n
+      N8N_DIAGNOSTICS_ENABLED: "false"            # no usage data sent to n8n
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n          # n8n's own settings, workflows and credentials
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  n8n_data:
