@@ -78,6 +78,50 @@
           "responseCode": 200
         }
       }
+    },
+    {
+      "id": "13f40036-de65-4d6a-8245-81c234c18f83",
+      "name": "Only new leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Only brand-new leads get a first message; known people already have a conversation\nreturn $input.all().filter(i => i.json.is_new);\n"
+      }
+    },
+    {
+      "id": "9df4c988-45b1-4651-9198-f7d19cf2d9dc",
+      "name": "Start assistant",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "w9M873K7Aa91flnB",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
     }
   ],
   "connections": {
@@ -108,6 +152,28 @@
         [
           {
             "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "Only new leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new leads": {
+      "main": [
+        [
+          {
+            "node": "Start assistant",
             "type": "main",
             "index": 0
           }

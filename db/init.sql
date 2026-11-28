@@ -106,6 +106,20 @@ CREATE TABLE workflow_errors (
 CREATE INDEX workflow_errors_open_idx ON workflow_errors (created_at) WHERE resolved_at IS NULL;
 
 -- ---------------------------------------------------------------------------
+-- chat_messages: the conversation between the assistant and each lead.
+-- Used by n8n's Postgres Chat Memory (columns session_id + message), so the
+-- assistant remembers what was said. session_id = the lead's id.
+-- ---------------------------------------------------------------------------
+CREATE TABLE chat_messages (
+  id          SERIAL PRIMARY KEY,
+  session_id  VARCHAR(255) NOT NULL,          -- lead id
+  message     JSONB NOT NULL,                 -- { "type": "human" | "ai", "content": "..." }
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX chat_messages_session_idx ON chat_messages (session_id, id);
+
+-- ---------------------------------------------------------------------------
 -- Sample data: Lunadent's four clinics (fictional people and addresses)
 -- ---------------------------------------------------------------------------
 INSERT INTO locations (name, city, coordinator_name, coordinator_email) VALUES
