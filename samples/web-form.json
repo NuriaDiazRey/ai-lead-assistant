@@ -1,0 +1,29 @@
+[
+  {
+    "name": "  Lucía Fernández ",
+    "email": "Lucia.Fernandez@Example.com",
+    "phone": "612 345 678",
+    "city": "Madrid",
+    "message": "Hola, me gustaría saber el precio de los implantes. Me falta una muela desde hace meses.",
+    "page": "/implantes",
+    "submitted_at": "2026-11-28T10:15:00Z"
+  },
+  {
+    "name": "Jordi Serra",
+    "email": "jordi.serra@example.com",
+    "phone": "+34 655-22-33-44",
+    "city": "Barcelona",
+    "message": "Quiero información sobre ortodoncia invisible para mi hija de 14 años.",
+    "page": "/ortodoncia",
+    "submitted_at": "2026-11-28T10:40:00Z"
+  },
+  {
+    "name": "Lucía Fernández",
+    "email": "lucia.fernandez@example.com",
+    "phone": "",
+    "city": "Madrid",
+    "message": "Os escribí ayer, ¿podéis llamarme por la tarde?",
+    "page": "/contacto",
+    "submitted_at": "2026-11-29T09:05:00Z"
+  }
+]

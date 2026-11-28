@@ -10,3 +10,5 @@ Thumbs.db
 # Private working notes (Spanish plan and assistant context): not part of the public repo
 PLAN.md
 CLAUDE.md
+notas/
+scripts/_build_*.py
