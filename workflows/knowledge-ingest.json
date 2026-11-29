@@ -1,0 +1,388 @@
+{
+  "name": "Knowledge · Ingest",
+  "nodes": [
+    {
+      "id": "fa8bb839-b931-41d1-bf56-33795c62b18f",
+      "name": "Run ingestion",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "faffb748-d5c9-4465-962e-877746c3f2ba",
+      "name": "Webhook",
+      "webhookId": "d0c007c0-1cdc-4088-aec2-8e325af01cfd",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "knowledge/ingest",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "962ed3c9-4fc0-4a03-b53a-41d79c4aa68d",
+      "name": "Start run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "executeOnce": true,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO kb_ingestion_runs (embedding_model, chunker) VALUES ($1, $2) RETURNING id;\n",
+        "options": {
+          "queryReplacement": "={{ ['text-embedding-3-small', 'markdown-headings v1 · max 400 tokens · overlap 50'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "25f12ca0-4145-4ba6-8eb7-523dfcaffeea",
+      "name": "Read files",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/home/node/.n8n-files/knowledge/*.md",
+        "options": {}
+      }
+    },
+    {
+      "id": "9276db60-43a6-4dba-9ae7-3079dd103788",
+      "name": "Chunk documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Splits each Markdown file into chunks by its headings.\n// - One chunk per \"## section\"; the text before the first section belongs to the document title.\n// - Sections longer than ~400 tokens (~1,600 characters) are split with ~50 tokens (~200 characters) of overlap.\n// - Each chunk keeps its heading path (\"Tratamientos > Implantes\") so it makes sense on its own.\nconst crypto = require('crypto');\nconst MAX_CHARS = 1600, OVERLAP_CHARS = 200;\n\nfunction splitLong(text) {\n  if (text.length <= MAX_CHARS) return [text];\n  const parts = [];\n  let start = 0;\n  while (start < text.length) {\n    let end = Math.min(start + MAX_CHARS, text.length);\n    if (end < text.length) {                       // cut at the last paragraph or sentence break\n      const cut = Math.max(text.lastIndexOf('\\n\\n', end), text.lastIndexOf('. ', end));\n      if (cut > start + MAX_CHARS / 2) end = cut + 1;\n    }\n    parts.push(text.slice(start, end).trim());\n    if (end >= text.length) break;\n    start = Math.max(end - OVERLAP_CHARS, start + 1);\n    const space = text.indexOf(' ', start);        // do not start in the middle of a word\n    if (space !== -1 && space < end) start = space + 1;\n  }\n  return parts;\n}\n\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const buffer = await this.helpers.getBinaryDataBuffer(i, 'data');\n  const text = buffer.toString('utf8');\n  const fileName = items[i].binary.data.fileName;\n  const hash = crypto.createHash('sha256').update(text).digest('hex');\n\n  let title = fileName, current = { heading: null, lines: [] };\n  const sections = [current];\n  for (const line of text.split(/\\r?\\n/)) {\n    if (line.startsWith('# ')) { title = line.slice(2).trim(); continue; }\n    if (line.startsWith('>')) continue;            // skip notes such as \"fictional information\"\n    if (line.startsWith('## ')) { current = { heading: line.slice(3).trim(), lines: [] }; sections.push(current); continue; }\n    current.lines.push(line);\n  }\n\n  const chunks = [];\n  for (const s of sections) {\n    const body = s.lines.join('\\n').trim();\n    if (!body) continue;\n    const heading_path = s.heading ? `${title} > ${s.heading}` : title;\n    for (const part of splitLong(body)) chunks.push({ heading_path, content: part });\n  }\n\n  chunks.forEach((c, idx) => out.push({ json: {\n    source_path: `knowledge/${fileName}`, title, content_hash: hash,\n    chunk_index: idx, total_chunks: chunks.length,\n    heading_path: c.heading_path, content: c.content,\n    token_count: Math.ceil(c.content.length / 4),\n    embed_text: `${c.heading_path}\\n\\n${c.content}`,\n  }}));\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "643be725-3fea-4246-a9c3-b780fd233dc5",
+      "name": "Load existing",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.source_path, d.content_hash,\n       count(c.id) FILTER (WHERE c.embedding_model = $1) AS chunks\nFROM kb_documents d\nLEFT JOIN kb_chunks c ON c.document_id = d.id\nGROUP BY d.id;\n",
+        "options": {
+          "queryReplacement": "={{ ['text-embedding-3-small'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "0965cfaa-c27e-4bac-ae80-f52c514008e0",
+      "name": "Plan changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Only documents that are new, changed, or not yet embedded with the current model are processed.\nconst existing = Object.fromEntries($('Load existing').all().map(i => i.json).filter(d => d.source_path)\n  .map(d => [d.source_path, d]));\nconst chunks = $('Chunk documents').all().map(i => i.json);\nconst docs = [...new Set(chunks.map(c => c.source_path))];\nconst changed = docs.filter(p => !existing[p] || existing[p].content_hash !== chunks.find(c => c.source_path === p).content_hash\n                              || Number(existing[p].chunks) === 0);\nconst summary = { documents_seen: docs.length, documents_changed: changed.length };\nconst todo = chunks.filter(c => changed.includes(c.source_path)).map(c => ({ json: { ...c, ...summary } }));\nreturn todo.length ? todo : [{ json: { skip: true, ...summary } }];\n"
+      }
+    },
+    {
+      "id": "cd6fd4c5-1905-496f-8f00-c425fca9f0ef",
+      "name": "Nothing changed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "09a3c0da-d36a-4341-83ca-650a73e27574",
+              "leftValue": "={{ $json.skip === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "147b6aa8-44f6-4f0c-90bb-4a812964eed7",
+      "name": "Upsert document",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1540,
+        220
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO kb_documents (source_path, title, content_hash)\nVALUES ($1, $2, $3)\nON CONFLICT (source_path) DO UPDATE\n  SET title = EXCLUDED.title, content_hash = EXCLUDED.content_hash, updated_at = now()\nRETURNING id;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.source_path, $json.title, $json.content_hash] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "5c4d2d1b-6113-4f8e-9e0f-785b508a74a5",
+      "name": "Embed chunk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'text-embedding-3-small', input: $('Plan changes').item.json.embed_text }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "9o7aHlrxJ4xQsHTY",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "d8b251a2-90b5-443f-844d-2dccd8bfcec6",
+      "name": "Save chunk",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1980,
+        220
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH saved AS (\n  INSERT INTO kb_chunks (document_id, chunk_index, heading_path, content, token_count,\n                         embedding, embedding_model, embedding_dims, chunker)\n  VALUES ($1::int, $2::int, $3, $4, $5::int, $6::vector, $7, $8::int, $9)\n  ON CONFLICT (document_id, chunk_index, embedding_model) DO UPDATE SET\n    heading_path = EXCLUDED.heading_path, content = EXCLUDED.content, token_count = EXCLUDED.token_count,\n    embedding = EXCLUDED.embedding, embedding_dims = EXCLUDED.embedding_dims, chunker = EXCLUDED.chunker,\n    created_at = now()\n  RETURNING id\n),\nleftovers AS (\n  -- If the document got shorter, remove its old extra chunks for this model\n  DELETE FROM kb_chunks\n  WHERE document_id = $1::int AND embedding_model = $7 AND chunk_index >= $10::int\n)\nSELECT id FROM saved;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Upsert document').item.json.id, $('Plan changes').item.json.chunk_index, $('Plan changes').item.json.heading_path, $('Plan changes').item.json.content, $('Plan changes').item.json.token_count, JSON.stringify($json.data[0].embedding), 'text-embedding-3-small', 1536, 'markdown-headings v1 · max 400 tokens · overlap 50', $('Plan changes').item.json.total_chunks] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "cf4b5cb8-7c06-4d5d-a249-db0be71d1446",
+      "name": "Finish run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "executeOnce": true,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE kb_ingestion_runs\nSET finished_at = now(), status = 'success',\n    documents_seen = $2::int, documents_changed = $3::int, chunks_written = $4::int\nWHERE id = $1::int\nRETURNING *;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Start run').first().json.id, $('Plan changes').first().json.documents_seen, $('Plan changes').first().json.documents_changed, $('Plan changes').all().filter(i => !i.json.skip).length] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run ingestion": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Read files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read files": {
+      "main": [
+        [
+          {
+            "node": "Chunk documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk documents": {
+      "main": [
+        [
+          {
+            "node": "Load existing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load existing": {
+      "main": [
+        [
+          {
+            "node": "Plan changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan changes": {
+      "main": [
+        [
+          {
+            "node": "Nothing changed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert document": {
+      "main": [
+        [
+          {
+            "node": "Embed chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed chunk": {
+      "main": [
+        [
+          {
+            "node": "Save chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save chunk": {
+      "main": [
+        [
+          {
+            "node": "Finish run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nothing changed?": {
+      "main": [
+        [
+          {
+            "node": "Finish run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

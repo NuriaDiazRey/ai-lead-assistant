@@ -3,6 +3,9 @@
 -- (mounted into /docker-entrypoint-initdb.d by docker-compose.yml).
 -- Fictional company: Lunadent, a dental clinic group with four locations.
 
+-- pgvector: vector similarity search for the knowledge base (RAG)
+CREATE EXTENSION IF NOT EXISTS vector;
+
 -- ---------------------------------------------------------------------------
 -- Shared helper: keep updated_at current on every UPDATE
 -- ---------------------------------------------------------------------------
@@ -118,6 +121,67 @@ CREATE TABLE chat_messages (
 );
 
 CREATE INDEX chat_messages_session_idx ON chat_messages (session_id, id);
+
+-- ---------------------------------------------------------------------------
+-- Knowledge base (RAG): Lunadent's documents, split into chunks with embeddings.
+-- ---------------------------------------------------------------------------
+CREATE TABLE kb_documents (
+  id            SERIAL PRIMARY KEY,
+  source_path   TEXT NOT NULL UNIQUE,         -- e.g. knowledge/treatments.md
+  title         TEXT,
+  content_hash  TEXT NOT NULL,                -- sha256 of the file: unchanged files are not re-embedded
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE kb_chunks (
+  id               BIGSERIAL PRIMARY KEY,
+  document_id      INTEGER NOT NULL REFERENCES kb_documents (id) ON DELETE CASCADE,
+  chunk_index      INTEGER NOT NULL,
+  heading_path     TEXT,                      -- e.g. "Tratamientos > Implantes"
+  content          TEXT NOT NULL,
+  token_count      INTEGER,                   -- approximate (characters / 4)
+  embedding        vector(1536),
+  -- How this chunk was produced. Vectors from different models are not comparable,
+  -- so searches only compare chunks embedded with the same model.
+  embedding_model  TEXT NOT NULL,             -- e.g. text-embedding-3-small
+  embedding_dims   INTEGER NOT NULL,
+  chunker          TEXT NOT NULL,             -- e.g. "markdown-headings v1 · max 400 · overlap 50"
+  -- Keyword search (Spanish full-text), kept in sync automatically
+  content_tsv      tsvector GENERATED ALWAYS AS
+                   (to_tsvector('spanish', coalesce(heading_path, '') || ' ' || content)) STORED,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (document_id, chunk_index, embedding_model)
+);
+
+CREATE INDEX kb_chunks_embedding_idx ON kb_chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX kb_chunks_tsv_idx ON kb_chunks USING gin (content_tsv);
+
+-- One row per ingestion run: when, with which model, what changed
+CREATE TABLE kb_ingestion_runs (
+  id                 SERIAL PRIMARY KEY,
+  started_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at        TIMESTAMPTZ,
+  embedding_model    TEXT NOT NULL,
+  chunker            TEXT NOT NULL,
+  documents_seen     INTEGER,
+  documents_changed  INTEGER,
+  chunks_written     INTEGER,
+  status             TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'success', 'error')),
+  error              TEXT
+);
+
+-- One row per search: used to measure retrieval quality (phase 7)
+CREATE TABLE kb_retrievals (
+  id               BIGSERIAL PRIMARY KEY,
+  lead_id          UUID REFERENCES leads (id) ON DELETE SET NULL,
+  query            TEXT NOT NULL,
+  embedding_model  TEXT NOT NULL,
+  rerank_model     TEXT,
+  candidates       JSONB,                     -- hybrid search results before rerank
+  results          JSONB,                     -- final chunks after rerank, with scores
+  latency_ms       INTEGER,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- ---------------------------------------------------------------------------
 -- Sample data: Lunadent's four clinics (fictional people and addresses)

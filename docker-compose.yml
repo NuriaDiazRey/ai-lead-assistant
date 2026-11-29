@@ -9,7 +9,7 @@ name: ai-lead-assistant
 
 services:
   postgres:
-    image: postgres:17.12-alpine          # pinned version: same result on every machine
+    image: pgvector/pgvector:0.8.7-pg17   # Postgres 17 + the pgvector extension (vector search), pinned
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -37,8 +37,10 @@ services:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}   # encrypts the credentials saved inside n8n
       N8N_DIAGNOSTICS_ENABLED: "false"            # no usage data sent to n8n
       N8N_PERSONALIZATION_ENABLED: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto           # Code nodes may use Node's crypto (content hashes)
     volumes:
       - n8n_data:/home/node/.n8n          # n8n's own settings, workflows and credentials
+      - ./knowledge:/home/node/.n8n-files/knowledge:ro   # the clinic's documents for the RAG (read-only)
     depends_on:
       postgres:
         condition: service_healthy

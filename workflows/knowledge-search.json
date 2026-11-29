@@ -1,0 +1,275 @@
+{
+  "name": "Knowledge · Search",
+  "nodes": [
+    {
+      "id": "b8f77600-3d94-4a31-bcbd-a57f674c7274",
+      "name": "When called by the assistant",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "lead_id"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "eb3729ab-281e-4905-838c-5f4b1c0660e7",
+      "name": "Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Keep the inputs and start a timer to measure the search latency\nreturn { query: $json.query, lead_id: $json.lead_id || '', started_at: Date.now() };\n"
+      }
+    },
+    {
+      "id": "2d3f775c-1d88-4db5-9c52-706d739d021a",
+      "name": "Embed query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'text-embedding-3-small', input: $json.query }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "9o7aHlrxJ4xQsHTY",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "id": "6e036bdb-586a-4f03-b3ad-c4cbe7073f77",
+      "name": "Hybrid search",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Hybrid search: meaning (pgvector) + keywords (Postgres full-text), fused with\n-- Reciprocal Rank Fusion: score = sum of 1 / (60 + rank) over the methods that found the chunk.\nWITH q AS (\n  SELECT $1::vector AS embedding,\n         -- keywords joined with OR (|), so a question does not need every word to match\n         to_tsquery('spanish', NULLIF(array_to_string(tsvector_to_array(to_tsvector('spanish', $2)), ' | '), '')) AS words\n),\nby_meaning AS (\n  SELECT c.id, row_number() OVER (ORDER BY c.embedding <=> q.embedding) AS rank\n  FROM kb_chunks c, q\n  WHERE c.embedding_model = $3          -- only compare vectors made with the same model\n  ORDER BY c.embedding <=> q.embedding\n  LIMIT 20\n),\nby_keywords AS (\n  SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.content_tsv, q.words) DESC) AS rank\n  FROM kb_chunks c, q\n  WHERE c.embedding_model = $3 AND c.content_tsv @@ q.words\n  ORDER BY ts_rank_cd(c.content_tsv, q.words) DESC\n  LIMIT 20\n),\nfused AS (\n  SELECT id, sum(1.0 / (60 + rank)) AS rrf_score\n  FROM (SELECT * FROM by_meaning UNION ALL SELECT * FROM by_keywords) AS both_methods\n  GROUP BY id\n  ORDER BY rrf_score DESC\n  LIMIT 20\n)\nSELECT c.id, c.heading_path, c.content, round(f.rrf_score::numeric, 5) AS rrf_score,\n       (SELECT rank FROM by_meaning m WHERE m.id = c.id)  AS meaning_rank,\n       (SELECT rank FROM by_keywords k WHERE k.id = c.id) AS keyword_rank\nFROM fused f\nJOIN kb_chunks c ON c.id = f.id\nORDER BY f.rrf_score DESC;\n",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.data[0].embedding), $('Start').item.json.query, 'text-embedding-3-small'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "976aac34-1ff0-4c86-bf7e-62afd0a9b978",
+      "name": "Prepare rerank",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Group the hybrid-search rows into one request for the reranker\nconst candidates = $input.all().map(i => i.json).filter(r => r.id);\nreturn [{ json: {\n  candidates,\n  documents: candidates.map(c => `${c.heading_path}\\n\\n${c.content}`),\n}}];\n"
+      }
+    },
+    {
+      "id": "3f0ca823-95d1-41a5-89cc-13211c3338a1",
+      "name": "Rerank",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cohere.com/v2/rerank",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "cohereApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'rerank-v3.5', query: $('Start').first().json.query, documents: $json.documents, top_n: Math.min(5, $json.documents.length) }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "cohereApi": {
+          "id": "unwTVnxIUZQWoL3s",
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "id": "a4877e5e-7b0b-48e9-a708-6e45cd7aef1e",
+      "name": "Format result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Turn Cohere's ranking into the text the assistant reads, and keep the details for the log\nconst candidates = $('Prepare rerank').first().json.candidates;\nconst results = $json.results.map(r => ({ ...candidates[r.index], relevance: Number(r.relevance_score.toFixed(4)) }));\nconst response = results.length\n  ? results.map((r, i) => `[${i + 1}] ${r.heading_path}\\n${r.content}`).join('\\n\\n')\n  : 'No information found.';\nreturn [{ json: {\n  response,\n  results: results.map(r => ({ id: r.id, heading_path: r.heading_path, relevance: r.relevance })),\n  candidates: candidates.map(c => ({ id: c.id, heading_path: c.heading_path, rrf_score: c.rrf_score,\n                                     meaning_rank: c.meaning_rank, keyword_rank: c.keyword_rank })),\n  latency_ms: Date.now() - $('Start').first().json.started_at,\n}}];\n"
+      }
+    },
+    {
+      "id": "eaa141da-f518-4e30-81d4-7fd46bb0fc81",
+      "name": "Log retrieval",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO kb_retrievals (lead_id, query, embedding_model, rerank_model, candidates, results, latency_ms)\nVALUES (NULLIF($1, '')::uuid, $2, $3, $4, $5::jsonb, $6::jsonb, $7::int)\nRETURNING id;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Start').first().json.lead_id, $('Start').first().json.query, 'text-embedding-3-small', 'rerank-v3.5', JSON.stringify($json.candidates), JSON.stringify($json.results), $json.latency_ms] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "85590562-dbee-4672-92f8-e58b3b1fe2c1",
+      "name": "Return to assistant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The tool's answer: only the chunks' text, ranked\nreturn [{ json: { response: $('Format result').first().json.response } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "When called by the assistant": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Embed query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed query": {
+      "main": [
+        [
+          {
+            "node": "Hybrid search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hybrid search": {
+      "main": [
+        [
+          {
+            "node": "Prepare rerank",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare rerank": {
+      "main": [
+        [
+          {
+            "node": "Rerank",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rerank": {
+      "main": [
+        [
+          {
+            "node": "Format result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format result": {
+      "main": [
+        [
+          {
+            "node": "Log retrieval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log retrieval": {
+      "main": [
+        [
+          {
+            "node": "Return to assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
