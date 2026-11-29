@@ -51,6 +51,8 @@ CREATE TABLE leads (
 
   location_id      INTEGER REFERENCES locations (id),
   crm_contact_id   TEXT,                      -- HubSpot contact id once synced
+  crm_deal_id      TEXT,                      -- HubSpot deal id once synced
+  priority         TEXT CHECK (priority IN ('hot', 'warm', 'cold')),  -- from the score, by fixed rules
 
   status           TEXT NOT NULL DEFAULT 'new'
                    CHECK (status IN ('new', 'qualified', 'not_qualified', 'needs_review', 'in_crm', 'assigned')),
@@ -121,6 +123,22 @@ CREATE TABLE chat_messages (
 );
 
 CREATE INDEX chat_messages_session_idx ON chat_messages (session_id, id);
+
+-- ---------------------------------------------------------------------------
+-- notifications: the message sent to the clinic coordinator when a lead is handed off.
+-- (Stored here; sending it by email is a later, optional step.)
+-- ---------------------------------------------------------------------------
+CREATE TABLE notifications (
+  id           BIGSERIAL PRIMARY KEY,
+  lead_id      UUID NOT NULL REFERENCES leads (id) ON DELETE CASCADE,
+  location_id  INTEGER REFERENCES locations (id),
+  channel      TEXT NOT NULL DEFAULT 'stored',   -- stored | email
+  recipient    TEXT NOT NULL,
+  subject      TEXT NOT NULL,
+  body         TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at      TIMESTAMPTZ                       -- NULL while it has not been delivered by email
+);
 
 -- ---------------------------------------------------------------------------
 -- Knowledge base (RAG): Lunadent's documents, split into chunks with embeddings.

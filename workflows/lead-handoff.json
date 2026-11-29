@@ -1,0 +1,520 @@
+{
+  "name": "Lead · Handoff",
+  "nodes": [
+    {
+      "id": "5086095e-ad75-4126-a87c-6a548a3d6374",
+      "name": "When the assistant hands off",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "lead_id"
+            },
+            {
+              "name": "treatment"
+            },
+            {
+              "name": "urgency"
+            },
+            {
+              "name": "budget"
+            },
+            {
+              "name": "city"
+            },
+            {
+              "name": "summary"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7b87ab6d-2558-4fa5-8e17-583c82e53b38",
+      "name": "Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Fixed, explainable business rules (not AI): a salesperson can see why a lead is \"hot\".\nconst i = $json;\nconst norm = s => (s || '').toString().trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst t = norm(i.treatment);\n\nlet score = 0;\nconst reasons = [];\n// 1. Treatment value\nif (/implant|ortodonc|invisible|bracket|corona|funda|carilla/.test(t)) { score += 40; reasons.push('high-value treatment (+40)'); }\nelse if (/blanque/.test(t))                                          { score += 25; reasons.push('whitening (+25)'); }\nelse if (/limpieza|revision|higiene/.test(t))                        { score += 10; reasons.push('cleaning or check-up (+10)'); }\nelse                                                                 { score += 20; reasons.push('other treatment (+20)'); }\n// 2. Urgency\nconst urgency = ['low', 'medium', 'high'].includes(i.urgency) ? i.urgency : 'low';\nscore += { high: 30, medium: 20, low: 10 }[urgency]; reasons.push(`urgency ${urgency}`);\n// 3. Budget\nconst budget = ['low', 'medium', 'high', 'unknown'].includes(i.budget) ? i.budget : 'unknown';\nscore += { high: 20, medium: 15, low: 10, unknown: 10 }[budget]; reasons.push(`budget ${budget}`);\n// 4. Lives where there is a clinic (checked in the next node) adds the last 10 points\nconst priority = s => (s >= 70 ? 'hot' : s >= 50 ? 'warm' : 'cold');\n\nreturn { ...i, urgency, budget, city_key: norm(i.city), base_score: score, score_reasons: reasons,\n         priority_if_clinic: priority(score + 10), priority_if_no_clinic: priority(score) };\n"
+      }
+    },
+    {
+      "id": "d1846d9a-3c84-4fe1-b06f-1bdb6209593c",
+      "name": "Find clinic",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "alwaysOutputData": true,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Routing rule lives in data: which clinic serves this city\nSELECT id, name, coordinator_name, coordinator_email\nFROM locations\nWHERE active AND lower(translate(city, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')) = $1\nLIMIT 1;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.city_key] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "6c9ac8ba-ebe7-4025-8875-09d48ab1aff5",
+      "name": "Save qualification",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH updated AS (\n  UPDATE leads SET\n    treatment   = $2,\n    urgency     = $3,\n    budget      = $4,\n    city        = COALESCE(NULLIF($5, ''), city),\n    reason      = $6,\n    score       = $7::int,\n    priority    = $8,\n    location_id = NULLIF($9, '')::int,\n    status      = CASE WHEN NULLIF($9, '') IS NULL THEN 'needs_review' ELSE 'qualified' END\n  WHERE id = $1::uuid\n  RETURNING *\n),\nevent AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  SELECT id, 'qualified', $10::jsonb FROM updated\n)\nSELECT * FROM updated;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Score').item.json.lead_id, $('Score').item.json.treatment, $('Score').item.json.urgency, $('Score').item.json.budget, $('Score').item.json.city, $('Score').item.json.summary, $json.id ? $('Score').item.json.base_score + 10 : $('Score').item.json.base_score, $json.id ? $('Score').item.json.priority_if_clinic : $('Score').item.json.priority_if_no_clinic, $json.id ? String($json.id) : '', JSON.stringify({ ...$('Score').item.json, clinic: $json.name || null })] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "b0c7dfd9-c9c0-4a7f-a2e4-d39a58f1411f",
+      "name": "Has a clinic?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "348dce87-0458-403d-b29e-53262dfd2aad",
+              "leftValue": "={{ $json.status === 'qualified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3a7b449-2fc2-4c0d-88b8-b12c9ba344b2",
+      "name": "Upsert contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inputs: [{\n  idProperty: 'email',\n  id: $('Save qualification').first().json.email,\n  properties: {\n    email: $('Save qualification').first().json.email,\n    firstname: ($('Save qualification').first().json.full_name || '').split(' ')[0],\n    lastname: ($('Save qualification').first().json.full_name || '').split(' ').slice(1).join(' '),\n    phone: $('Save qualification').first().json.phone || '',\n    city: $('Save qualification').first().json.city || ''\n  }\n}] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "7e2zItngqh5YW7Oh",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "id": "06dcda39-5a3d-4e46-91f6-59d067132277",
+      "name": "Build deal request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Request for HubSpot: create the deal, or update it if this lead already has one\nconst l = $('Save qualification').first().json;\nconst clinic = $('Find clinic').first().json;\nconst properties = {\n  dealname: `${l.treatment} · ${l.full_name || l.email} (${clinic.name})`,\n  pipeline: 'default',\n  dealstage: 'qualifiedtobuy',\n  description: `${l.reason}\nUrgencia: ${l.urgency} · Presupuesto: ${l.budget} · Prioridad: ${l.priority} (${l.score}/100)`,\n};\nif (l.crm_deal_id) {\n  return [{ json: { method: 'PATCH', url: `https://api.hubapi.com/crm/v3/objects/deals/${l.crm_deal_id}`, body: { properties } } }];\n}\n// A new deal is associated with the contact (association type 3 = deal to contact)\nconst contactId = $('Upsert contact').first().json.results[0].id;\nreturn [{ json: { method: 'POST', url: 'https://api.hubapi.com/crm/v3/objects/deals', body: { properties,\n  associations: [{ to: { id: contactId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }] } } }];\n"
+      }
+    },
+    {
+      "id": "7b083958-d009-49b4-a759-17d3d9f2bb9e",
+      "name": "Create or update deal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "7e2zItngqh5YW7Oh",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "id": "0de80ab2-ae5a-4650-a72b-a5ad409af4e6",
+      "name": "Save CRM ids",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH updated AS (\n  UPDATE leads SET crm_contact_id = $2, crm_deal_id = $3, status = 'in_crm'\n  WHERE id = $1::uuid\n  RETURNING *\n),\nevent AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  SELECT id, 'sent_to_crm', jsonb_build_object('contact_id', $2, 'deal_id', $3) FROM updated\n)\nSELECT * FROM updated;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Save qualification').first().json.id, $('Upsert contact').first().json.results[0].id, $json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "c32a6087-ffa1-4a8c-904b-8c036c343e63",
+      "name": "Load conversation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT CASE message->>'type' WHEN 'ai' THEN 'Luna' ELSE 'Paciente' END AS who,\n       message->>'content' AS content\nFROM chat_messages\nWHERE session_id = $1\nORDER BY id;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Save qualification').first().json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "87ad4307-7aed-4c6c-bc1b-e5358c987012",
+      "name": "Write notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The message for the clinic coordinator\nconst l = $('Save CRM ids').first().json;\nconst clinic = $('Find clinic').first().json;\nconst conversation = $('Load conversation').all().map(i => i.json).filter(m => m.who)\n  .map(m => `${m.who}: ${m.content}`).join('\\n');\nconst subject = `[${l.priority.toUpperCase()}] Nuevo paciente: ${l.full_name || l.email} · ${l.treatment}`;\nconst body = [\n  `Hola ${clinic.coordinator_name},`,\n  '',\n  `Luna ha cualificado un nuevo paciente para ${clinic.name}.`,\n  '',\n  `Resumen: ${l.reason}`,\n  `Tratamiento: ${l.treatment} · Urgencia: ${l.urgency} · Presupuesto: ${l.budget}`,\n  `Prioridad: ${l.priority} (puntuación ${l.score}/100)`,\n  `Contacto: ${l.full_name || ''} · ${l.email || ''} · ${l.phone || ''}`,\n  `HubSpot: contacto ${l.crm_contact_id}, negocio ${l.crm_deal_id}`,\n  '',\n  'Conversación:',\n  conversation,\n].join('\\n');\nreturn [{ json: { lead_id: l.id, location_id: clinic.id, recipient: clinic.coordinator_email, subject, body } }];\n"
+      }
+    },
+    {
+      "id": "8e5cdd33-2c6d-4efb-af27-f32686d75f01",
+      "name": "Save notification",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2200,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH notification AS (\n  INSERT INTO notifications (lead_id, location_id, recipient, subject, body)\n  VALUES ($1::uuid, $2::int, $3, $4, $5)\n  RETURNING id, lead_id\n),\nassigned AS (\n  UPDATE leads SET status = 'assigned' WHERE id = $1::uuid RETURNING id\n),\nevents AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  VALUES ($1::uuid, 'assigned', jsonb_build_object('location_id', $2::int, 'coordinator', $3)),\n         ($1::uuid, 'notified', jsonb_build_object('notification_id', (SELECT id FROM notification), 'recipient', $3))\n)\nSELECT id FROM notification;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.lead_id, $json.location_id, $json.recipient, $json.subject, $json.body] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "ac1bfcfa-1189-428a-bbc2-25ee7a83cdd6",
+      "name": "Return handoff done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// What the assistant receives back\nconst clinic = $('Find clinic').first().json;\nconst l = $('Save qualification').first().json;\nreturn [{ json: { response: `Handoff done. Clinic: ${clinic.name}. Coordinator: ${clinic.coordinator_name}. Priority: ${l.priority}.` } }];\n"
+      }
+    },
+    {
+      "id": "7e80f9d8-94bf-4455-8836-3973c4cb3f60",
+      "name": "Log CRM error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1760,
+        140
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH err AS (\n  INSERT INTO workflow_errors (workflow_name, node_name, lead_id, error_message, payload)\n  VALUES ('Lead · Handoff', $2, $1::uuid, $3, $4::jsonb)\n  RETURNING id\n)\nINSERT INTO lead_events (lead_id, event_type, payload)\nSELECT $1::uuid, 'error', jsonb_build_object('workflow_error_id', id, 'step', $2) FROM err\nRETURNING id;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Save qualification').first().json.id, $json.error ? ($json.error.name || 'HubSpot') : 'HubSpot', ($json.error && ($json.error.message || $json.error.description)) || 'HubSpot request failed', JSON.stringify($json.error || $json)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "fc2b8598-29b8-442b-a258-4283e8c07bec",
+      "name": "Return CRM error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The lead is saved and qualified in Postgres; only the CRM step failed. Tell the assistant not to retry.\nreturn [{ json: { response: 'The lead was saved and qualified, but the CRM could not be updated right now. The error is logged and the team will follow up. Do not call handoff again.' } }];\n"
+      }
+    },
+    {
+      "id": "8ce97719-5c8e-48e3-91be-e6d9684c5272",
+      "name": "Return needs review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { response: 'No clinic serves this city. The lead was saved as needs_review: the team will review the case and contact them.' } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "When the assistant hands off": {
+      "main": [
+        [
+          {
+            "node": "Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score": {
+      "main": [
+        [
+          {
+            "node": "Find clinic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find clinic": {
+      "main": [
+        [
+          {
+            "node": "Save qualification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save qualification": {
+      "main": [
+        [
+          {
+            "node": "Has a clinic?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact": {
+      "main": [
+        [
+          {
+            "node": "Build deal request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log CRM error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build deal request": {
+      "main": [
+        [
+          {
+            "node": "Create or update deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update deal": {
+      "main": [
+        [
+          {
+            "node": "Save CRM ids",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log CRM error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save CRM ids": {
+      "main": [
+        [
+          {
+            "node": "Load conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load conversation": {
+      "main": [
+        [
+          {
+            "node": "Write notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write notification": {
+      "main": [
+        [
+          {
+            "node": "Save notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save notification": {
+      "main": [
+        [
+          {
+            "node": "Return handoff done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log CRM error": {
+      "main": [
+        [
+          {
+            "node": "Return CRM error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has a clinic?": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return needs review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
