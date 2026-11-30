@@ -2,9 +2,9 @@
   "name": "Assistant · Conversation",
   "nodes": [
     {
-      "id": "53b2aeac-af0f-4eb5-bd51-3c8e46dcb6a7",
+      "id": "7fd9409a-a60f-49d3-bb78-e7edafb738ed",
       "name": "Webhook",
-      "webhookId": "f763c131-1999-4ed6-9c76-85aa04110010",
+      "webhookId": "d88f0ea9-eae3-4a5f-a43c-31828149a8da",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -28,7 +28,7 @@
       }
     },
     {
-      "id": "d3625e37-24b0-444f-bd62-ce6da956620e",
+      "id": "30c9438b-813a-45ee-a89b-1d572856ae4e",
       "name": "Load lead",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -51,7 +51,7 @@
       }
     },
     {
-      "id": "5dadf46a-31f6-469b-949b-c3c710dd7768",
+      "id": "fad31a54-6899-4321-bce9-f8e903e7e526",
       "name": "Build context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -65,7 +65,7 @@
       }
     },
     {
-      "id": "1fb15274-836e-4e65-9e6e-4cb11186df8d",
+      "id": "f7b795fa-be13-495f-be0d-afdf5ff90a61",
       "name": "Assistant",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "a6a31484-0add-4277-9573-71915a6b19a2",
+      "id": "c156d845-ffbf-4159-8cd9-c6b0b394c152",
       "name": "OpenAI model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
@@ -106,7 +106,7 @@
       }
     },
     {
-      "id": "5d5930a9-fe9d-4172-9021-be88957a0cdd",
+      "id": "67211ce5-43a6-43c9-b6fa-4d42ae6de7b4",
       "name": "Conversation memory",
       "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
       "typeVersion": 1.4,
@@ -128,7 +128,7 @@
       }
     },
     {
-      "id": "9397c36d-d7db-446e-97fc-ddd960a0d786",
+      "id": "bbdcb514-ad66-4be1-940f-269352e1a4b6",
       "name": "Load this turn",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -151,7 +151,7 @@
       }
     },
     {
-      "id": "6a4b84e3-6411-4474-9cb3-11e2e183efb2",
+      "id": "d2977d71-da79-41bf-8b34-888f5493e892",
       "name": "Format reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -165,7 +165,7 @@
       }
     },
     {
-      "id": "9591e95e-7830-4466-af51-9469c082e802",
+      "id": "262ceb66-0ed5-4425-96e1-878d592fe89f",
       "name": "Respond",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
@@ -182,7 +182,7 @@
       }
     },
     {
-      "id": "389eb7ef-1f58-4caa-9361-13da0fbc8b72",
+      "id": "818dae5d-b2fe-4ed5-8257-c524c9647022",
       "name": "search_knowledge",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -231,7 +231,7 @@
       }
     },
     {
-      "id": "1db13460-d785-4d1b-b46a-a053d11486b8",
+      "id": "eb7677c7-d4db-4652-acfc-65f90cfc204f",
       "name": "handoff",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -350,7 +350,7 @@
       }
     },
     {
-      "id": "aee9f1cc-b92d-40f6-bd4d-4d6ee63ebed9",
+      "id": "89ad8ddd-677b-41ec-8ae4-1d179feb07af",
       "name": "disqualify",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -419,7 +419,7 @@
       }
     },
     {
-      "id": "466070b4-3dbe-4fdb-b7e8-e620c32608c6",
+      "id": "941d768a-6103-444f-8ca5-3518488b6fae",
       "name": "get_quote",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -478,7 +478,7 @@
       }
     },
     {
-      "id": "078ce3b7-7bc1-4b17-89f0-0ab5024978f2",
+      "id": "fdd788c1-5ebd-44fe-b0c7-494d8608470b",
       "name": "find_slots",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -537,7 +537,7 @@
       }
     },
     {
-      "id": "674adafc-c82c-4092-bd5e-44b8e66bec01",
+      "id": "55b1f4a2-365e-4871-9090-7b957b2dc512",
       "name": "book_appointment",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,

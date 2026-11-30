@@ -2,7 +2,7 @@
   "name": "Lead · Disqualify",
   "nodes": [
     {
-      "id": "d3b74f94-87c9-40a2-8a6d-1c07f59245de",
+      "id": "da7d30fd-b504-4ca5-94b6-9bd609c4c8f2",
       "name": "When the assistant disqualifies",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -31,7 +31,7 @@
       }
     },
     {
-      "id": "677b3e15-027d-4aca-b204-70579946b6fa",
+      "id": "6e90c11f-80e4-4e06-ae49-aeb70d908936",
       "name": "Check reason",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -45,7 +45,7 @@
       }
     },
     {
-      "id": "e00a29bd-614d-4864-9286-f399295b58d8",
+      "id": "5bcabcfc-67a7-4880-afd4-bc1afa4ab8ef",
       "name": "Close lead",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -68,7 +68,7 @@
       }
     },
     {
-      "id": "5dfb4f75-7e2d-4d26-a5de-1f782e1d6e76",
+      "id": "8eecad1c-9501-4632-b344-f97179dcc652",
       "name": "Return to assistant",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

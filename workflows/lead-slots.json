@@ -2,7 +2,7 @@
   "name": "Lead · Slots",
   "nodes": [
     {
-      "id": "c34f1723-2ac8-4399-a9ad-c1de25a5887d",
+      "id": "7406cfcc-d3e3-4011-9823-e1afe162a747",
       "name": "When the assistant looks for slots",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -28,7 +28,7 @@
       }
     },
     {
-      "id": "bbe3d74d-90a3-4e7b-b6c9-6bf1f03b118c",
+      "id": "ebf150fe-b7d9-46ab-9b95-a66157e117ca",
       "name": "Find free slots",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "9ec0674d-da63-4aae-945b-5141fa5c25d8",
+      "id": "9d4e20a1-40a3-4f87-b2fc-dc29e61918df",
       "name": "Write slots",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

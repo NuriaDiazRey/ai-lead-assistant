@@ -2,9 +2,9 @@
   "name": "Demo · API",
   "nodes": [
     {
-      "id": "e18d3f8a-90af-486c-80f1-a06571d2863f",
+      "id": "b25b2abe-c472-4b13-bcc8-37322bb3f50e",
       "name": "History",
-      "webhookId": "d4b29d94-9401-4225-8b4d-9675312a16cc",
+      "webhookId": "cea20791-bac8-4565-ad25-7d1c435a0d5d",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -28,7 +28,7 @@
       }
     },
     {
-      "id": "990b5f09-fdd0-4c73-8018-a58eaa34fd92",
+      "id": "f8e9547a-8671-4eb9-90c8-6284063b8817",
       "name": "Load messages",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "0cc11ba4-5572-4d63-b296-91e8010a9ff0",
+      "id": "cc81b321-aaff-4b6b-9106-4ca7311f1ab9",
       "name": "Format messages",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -66,7 +66,7 @@
       }
     },
     {
-      "id": "b2d6b431-1432-411a-80ed-807bfacd3fce",
+      "id": "03763080-9255-4808-a760-cc45dcdc5f7c",
       "name": "Respond history",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
@@ -83,9 +83,9 @@
       }
     },
     {
-      "id": "1df81c7a-20f9-43b9-8048-dcdd597c85ae",
+      "id": "788ba245-2aef-4465-aab3-8c15a03261cb",
       "name": "Status",
-      "webhookId": "504d0c84-16e6-45bb-85b2-18a48969d680",
+      "webhookId": "64bad1e9-37e4-40eb-a4ef-0773131dde1a",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -109,7 +109,7 @@
       }
     },
     {
-      "id": "14c25f6c-740a-4bda-8e31-ee7369d83e1d",
+      "id": "931100f5-dd10-4086-af92-5240402b06d6",
       "name": "Load status",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -132,7 +132,7 @@
       }
     },
     {
-      "id": "e17f644f-1ae1-4dde-940a-90006fb33615",
+      "id": "b9fa1077-4d18-4394-bc7b-8a5766a1c04f",
       "name": "Respond status",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,

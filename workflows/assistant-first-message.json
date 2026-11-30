@@ -2,7 +2,7 @@
   "name": "Assistant · First message",
   "nodes": [
     {
-      "id": "efe5da05-d801-4baf-9c14-e73dd7516b33",
+      "id": "d27c382f-94bf-43b6-ac7c-d92df9d84bd1",
       "name": "When a new lead is saved",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -15,7 +15,7 @@
       }
     },
     {
-      "id": "524d309b-32e7-4fa8-bae8-c83fa5a64e60",
+      "id": "110d5cfd-6309-4d96-8f31-c5052ea841fc",
       "name": "Load lead",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -38,7 +38,7 @@
       }
     },
     {
-      "id": "2a228b59-a40b-4d7a-9661-b8937d9f607a",
+      "id": "c0d65491-8ad9-47e6-8d03-ff44686d7aa1",
       "name": "Build context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "7acfbb97-a33a-4fc8-be3e-75d41170b20b",
+      "id": "4b9387d8-63ca-45fe-9f04-91ddcad2a6ae",
       "name": "Write first message",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -62,7 +62,7 @@
       ],
       "parameters": {
         "promptType": "define",
-        "text": "A new lead has just arrived. Write your first message to them now: greet them by their first name, introduce yourself as Luna from Lunadent, refer to what they wrote if they wrote something, and ask your first question. Write the whole message in the language they wrote in (if their message is in English, no Spanish words at all). If you do not know their clinic yet, that question must be which clinic they want to be seen at, with the four clinics as buttons. If you already know it, ask the one question that fits their case (never about pain unless they mentioned pain). If they describe pain or a broken tooth and you know their clinic, ask if you should look for the earliest emergency slot, with the buttons [[BUTTONS: Sí, búscame hueco|Prefiero que me llaméis]]. Reply with the message only.",
+        "text": "A new lead has just arrived. Write your first message to them now: greet them by their first name, introduce yourself as Luna from Lunadent, refer to what they wrote if they wrote something, and ask your first question. Write the whole message in the language they wrote in (if their message is in English, no Spanish words at all). If you do not know their clinic yet, that question must be which clinic they want to be seen at, with the four clinics as buttons. If you already know it, ask the one question that fits their case (never about pain unless they mentioned pain). If they describe pain or a broken tooth and you know their clinic, ask if you should look for the earliest emergency slot, with the buttons [[BUTTONS: Sí, búscame hueco|Prefiero que me llaméis]]. You have no tools in this first message: never mention tools or functions and never give a price. If they asked the price, say you will tell them as soon as they choose their clinic (prices are the same in every clinic). Reply with the message only.",
         "messages": {
           "messageValues": [
             {
@@ -74,7 +74,7 @@
       }
     },
     {
-      "id": "29656074-c04b-4082-ae58-11c4e3cf0a5e",
+      "id": "a19e1455-6004-4743-bab7-9a3fe3899c75",
       "name": "OpenAI model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "id": "2f3d3099-c72c-4f20-bc77-b244edb9c71b",
+      "id": "2c176ba6-7352-417c-9c79-4673ded8b4a3",
       "name": "Store message",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -110,7 +110,7 @@
         "operation": "executeQuery",
         "query": "-- Store the assistant's first message in the same format the chat memory uses,\n-- so the conversation continues from it.\nINSERT INTO chat_messages (session_id, message)\nVALUES ($1, jsonb_build_object('type', 'ai', 'content', $2::text,\n  'additional_kwargs', '{}'::jsonb, 'response_metadata', '{}'::jsonb));\n",
         "options": {
-          "queryReplacement": "={{ [$('Build context').item.json.lead_id, $json.text] }}"
+          "queryReplacement": "={{ [$('Build context').item.json.lead_id, $json.text.replace(/^.*(get_quote|find_slots|book_appointment|search_knowledge|tool call|function call).*$/gim, '').trim()] }}"
         }
       },
       "credentials": {

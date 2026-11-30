@@ -2,7 +2,7 @@
   "name": "Lead · Handoff",
   "nodes": [
     {
-      "id": "d79abe1d-94eb-4274-8a0d-c8d837cce59f",
+      "id": "bbae662d-37f4-4013-afc0-fb952885aa8d",
       "name": "When the assistant hands off",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -46,7 +46,7 @@
       }
     },
     {
-      "id": "ba679337-da6a-4931-8906-41c046ba4a08",
+      "id": "12867c9f-5652-441f-a041-d475ad621bd1",
       "name": "Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -60,7 +60,7 @@
       }
     },
     {
-      "id": "d9d6c1c7-793e-4d0d-b869-6f984d972229",
+      "id": "a3f2d534-068e-4e3b-aec3-2ca307b33748",
       "name": "Find clinic",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -84,7 +84,7 @@
       }
     },
     {
-      "id": "7b282240-dc6f-4c75-a035-dbc0ee00733a",
+      "id": "450708aa-39b2-48a2-85e9-ca8b733b7281",
       "name": "Save qualification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -107,7 +107,7 @@
       }
     },
     {
-      "id": "3a46dfeb-409a-462f-a8eb-7f1d3176906c",
+      "id": "433e982b-d55a-4893-a874-815c33bcaa22",
       "name": "Has a clinic?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -125,7 +125,7 @@
           },
           "conditions": [
             {
-              "id": "a16f5728-4134-4d3f-aebe-360d5cd022e5",
+              "id": "27b445ee-f868-4590-8421-f575ac9ee1c4",
               "leftValue": "={{ $json.status === 'qualified' }}",
               "rightValue": "",
               "operator": {
@@ -141,7 +141,7 @@
       }
     },
     {
-      "id": "9e96dbc8-6155-401a-a251-752e23d352bb",
+      "id": "8e6b3200-4c5a-4b2e-89e8-16dc56244a5a",
       "name": "Book appointment",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -164,7 +164,7 @@
       }
     },
     {
-      "id": "146de969-9b56-4df4-ae20-0757ae634dc4",
+      "id": "cee33ec9-82f6-4250-8373-cf808d43e7ed",
       "name": "Slot taken?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -182,7 +182,7 @@
           },
           "conditions": [
             {
-              "id": "eb37e97a-151c-4f2c-80c0-19e70a8039b2",
+              "id": "682c879d-933d-403d-9413-3f6ba85df072",
               "leftValue": "={{ $json.requested && !$json.booked }}",
               "rightValue": "",
               "operator": {
@@ -198,7 +198,7 @@
       }
     },
     {
-      "id": "fbde056f-75d7-455e-95e8-d768d3d70345",
+      "id": "30223c9d-de01-4858-9eca-c148ca4fc905",
       "name": "Return slot taken",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -212,7 +212,7 @@
       }
     },
     {
-      "id": "cd767d26-f0d7-4235-9549-11fa1cab2787",
+      "id": "71c261be-3637-403e-81e5-97fe7c5f514a",
       "name": "Upsert contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -239,7 +239,7 @@
       }
     },
     {
-      "id": "cfad7153-7dd0-4252-98d0-19ec7001f9ab",
+      "id": "e40d0d13-d647-47bf-a88a-6bd2c2698663",
       "name": "Build deal request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -253,7 +253,7 @@
       }
     },
     {
-      "id": "f319ace3-ab9b-4969-90a0-84e097a042f1",
+      "id": "4cc911d0-f8f1-4e43-96f5-54ff1ade4a8e",
       "name": "Create or update deal",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -280,7 +280,7 @@
       }
     },
     {
-      "id": "ed66e58f-5a8e-4803-bc57-d17ddbbd089c",
+      "id": "79b21524-2155-40cb-8d52-4fbe2bc20f3d",
       "name": "Save CRM ids",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -303,7 +303,7 @@
       }
     },
     {
-      "id": "09822c98-a4b7-4709-9d86-248a3440f3d3",
+      "id": "4b7b29cd-59d5-4199-8220-da8591ec16c8",
       "name": "Booked?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -321,7 +321,7 @@
           },
           "conditions": [
             {
-              "id": "046e13fc-98dc-470e-87bd-f98666b7e695",
+              "id": "3e45add7-d6d5-4f96-93cb-41b0f522e530",
               "leftValue": "={{ $('Book appointment').first().json.booked }}",
               "rightValue": "",
               "operator": {
@@ -337,7 +337,7 @@
       }
     },
     {
-      "id": "f8794097-1936-40e0-86a6-077c8fc59aee",
+      "id": "385c7322-1420-4f58-931c-3aa027a5f825",
       "name": "Build meeting",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -351,7 +351,7 @@
       }
     },
     {
-      "id": "f1a19a61-d7fe-4243-9739-c46b1448430f",
+      "id": "0124fe12-ce01-4d3c-9b61-0fe79dba4433",
       "name": "Create meeting",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -378,7 +378,7 @@
       }
     },
     {
-      "id": "7e43f641-578b-43f5-8698-4bd770196b2f",
+      "id": "969ceb13-5e6d-483b-a02e-22490d48df4c",
       "name": "Load conversation",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -401,7 +401,7 @@
       }
     },
     {
-      "id": "177ca39f-2115-4c15-a0ee-07b01681a54a",
+      "id": "f983e13c-1d21-4a1d-9e57-694d4e954182",
       "name": "Write notification",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -415,7 +415,7 @@
       }
     },
     {
-      "id": "eefc4dc0-5bea-4a8d-af4c-a090ff55a45d",
+      "id": "44e53791-8ecf-4449-a00e-682807511428",
       "name": "Save notification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -438,7 +438,7 @@
       }
     },
     {
-      "id": "eac13246-f21f-4093-939b-d53cdbcb5f46",
+      "id": "d70e0670-6186-45a1-a11d-8d742f98fed6",
       "name": "Return handoff done",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -452,7 +452,7 @@
       }
     },
     {
-      "id": "b87abd28-78ee-4015-b64c-560ba7e23d5b",
+      "id": "ff00a9a6-8b57-426e-be58-caafbddbdde3",
       "name": "Log CRM error",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -475,7 +475,7 @@
       }
     },
     {
-      "id": "0c1a7136-1e35-4940-a7da-9bc9e48582bf",
+      "id": "1874d4ee-3951-4d61-b32d-864eed4b19ee",
       "name": "Return CRM error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -489,7 +489,7 @@
       }
     },
     {
-      "id": "fabcc85c-db5a-42ee-8d55-b80607d661c3",
+      "id": "322b56db-d5c6-4232-9064-a0a51b218c0c",
       "name": "Return needs review",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
