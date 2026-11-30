@@ -1,0 +1,55 @@
+{
+  "name": "System · Error handler",
+  "nodes": [
+    {
+      "id": "f9cb6363-bf4e-49af-a118-98a0e0cf8e81",
+      "name": "When any workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f913b7ca-8c63-496b-9853-ccc625b81993",
+      "name": "Log error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO workflow_errors (workflow_name, node_name, error_message, payload)\nVALUES ($1, $2, $3, $4::jsonb)\nRETURNING id;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow?.name || 'unknown', $json.execution?.lastNodeExecuted || null, $json.execution?.error?.message || 'Unknown error', JSON.stringify({ execution_id: $json.execution?.id, url: $json.execution?.url, error: $json.execution?.error })] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When any workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Log error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

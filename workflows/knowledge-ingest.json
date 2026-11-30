@@ -26,7 +26,14 @@
         "httpMethod": "POST",
         "path": "knowledge/ingest",
         "responseMode": "onReceived",
-        "options": {}
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9ImRxUNA8Sb17Wdb",
+          "name": "Webhook API key"
+        }
       }
     },
     {
@@ -383,6 +390,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

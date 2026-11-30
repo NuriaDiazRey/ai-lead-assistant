@@ -2,7 +2,7 @@
   "name": "Assistant · First message",
   "nodes": [
     {
-      "id": "b3096340-18dc-4e4c-9737-b4f14f41a8c7",
+      "id": "bd55bc46-7ee4-4415-894e-36728236f569",
       "name": "When a new lead is saved",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -15,7 +15,7 @@
       }
     },
     {
-      "id": "9498f2a4-495f-4272-9742-1c6926d1b3aa",
+      "id": "7cd0736e-bd0b-4ab0-8649-a752de4a5d04",
       "name": "Load lead",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -38,7 +38,7 @@
       }
     },
     {
-      "id": "a613b4d9-33b4-4c64-8833-0a409478f378",
+      "id": "35596168-0d0d-453e-b2fe-f46018b7d971",
       "name": "Build context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "8f0a9b6a-3c31-4300-8dd3-52bcddbd2058",
+      "id": "a835c6ef-e0c0-4080-ba7a-5c8acb93c41f",
       "name": "Write first message",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
@@ -74,7 +74,7 @@
       }
     },
     {
-      "id": "efddd899-4eb9-4e01-b561-9bdad5c416d6",
+      "id": "83ab98d7-f6f1-4c15-ab35-0afc58c7b0b3",
       "name": "OpenAI model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "id": "82f7a9f7-f3f0-4e67-9711-da3f207e0c97",
+      "id": "bff3d0eb-7c5b-430b-8241-fd3e62476bef",
       "name": "Store message",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -180,6 +180,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

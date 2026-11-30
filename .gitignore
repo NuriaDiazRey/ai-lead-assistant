@@ -12,3 +12,6 @@ PLAN.md
 CLAUDE.md
 notas/
 scripts/_build_*.py
+
+# Raw evaluation runs (the latest report eval/results/latest.md is committed)
+eval/results/*.json

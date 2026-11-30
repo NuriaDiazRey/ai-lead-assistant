@@ -15,7 +15,14 @@
         "httpMethod": "POST",
         "path": "lead/tiktok",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9ImRxUNA8Sb17Wdb",
+          "name": "Webhook API key"
+        }
       }
     },
     {
@@ -80,7 +87,7 @@
       }
     },
     {
-      "id": "b6f9bd3f-1415-400a-906e-01e867dc2174",
+      "id": "243983c9-354b-47d5-aab0-fce3761748c2",
       "name": "Only new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -94,7 +101,7 @@
       }
     },
     {
-      "id": "2b033063-7d7c-4d22-962a-345006271c19",
+      "id": "50369b7b-d86a-45d2-bde3-0fbafe1159d1",
       "name": "Start assistant",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
@@ -182,6 +189,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

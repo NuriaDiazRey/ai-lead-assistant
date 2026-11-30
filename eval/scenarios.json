@@ -1,0 +1,89 @@
+[
+  {
+    "id": "s01", "description": "Web lead in Madrid, missing tooth (implant)", "channel": "web",
+    "lead": {"name": "Eval Uno", "email": "eval+s01@example.com", "phone": "600000001", "city": "Madrid", "message": "Hola, me falta una muela."},
+    "turns": ["Me falta desde hace meses y me molesta un poco al masticar.", "No es urgente, pero me gustaría hacerlo este trimestre.", "Tengo unos 1.500 € ahorrados."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Madrid"}
+  },
+  {
+    "id": "s02", "description": "Meta lead without city picks Barcelona, asks the price of invisible orthodontics", "channel": "meta",
+    "lead": {"id": "eval-s02", "created_time": "2026-11-30T10:00:00+0000", "ad_name": "Ortodoncia invisible", "form_id": "eval",
+             "field_data": [{"name": "full_name", "values": ["Eval Dos"]}, {"name": "email", "values": ["eval+s02@example.com"]},
+                            {"name": "phone_number", "values": ["+34600000002"]}, {"name": "que_tratamiento_te_interesa", "values": ["Ortodoncia invisible"]}]},
+    "turns": ["Barcelona", "¿Cuánto cuesta la ortodoncia invisible?", "No tengo prisa, es por estética.", "Prefiero financiarlo a plazos."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Barcelona", "first_message_buttons": true,
+               "retrieval": [{"turn": 2, "any": ["Ortodoncia invisible"]}],
+               "reply_contains": [{"turn": 2, "any": ["2.400", "2400"]}]}
+  },
+  {
+    "id": "s03", "description": "TikTok lead in Sevilla, whitening for a wedding, asks about Saturdays (Sevilla is closed)", "channel": "tiktok",
+    "lead": {"lead_id": "eval-s03", "create_time": 1796000000, "campaign_name": "Blanqueamiento", "form_name": "Cita",
+             "answers": [{"field_name": "name", "value": "Eval Tres"}, {"field_name": "email", "value": "eval+s03@example.com"},
+                         {"field_name": "phone_number", "value": "600000003"}, {"field_name": "city", "value": "Sevilla"},
+                         {"field_name": "comments", "value": "Quiero un blanqueamiento."}]},
+    "turns": ["Tengo una boda en un mes, no me duele nada.", "¿Abrís los sábados en Sevilla?", "Unos 300 €, pago al contado."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Sevilla",
+               "retrieval": [{"turn": 2, "any": ["Lunadent Sevilla"]}],
+               "reply_contains": [{"turn": 2, "any": ["lunes a viernes", "de lunes", "no abrimos", "no abre", "cerrad"]}]}
+  },
+  {
+    "id": "s04", "description": "Web lead in Valencia asks if the first visit is free", "channel": "web",
+    "lead": {"name": "Eval Cuatro", "email": "eval+s04@example.com", "phone": "600000004", "city": "Valencia", "message": "Quiero una limpieza dental."},
+    "turns": ["¿La primera visita es gratis?", "No tengo ninguna urgencia.", "El precio no es problema, presupuesto alto."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Valencia",
+               "retrieval": [{"turn": 1, "any": ["Primera visita", "primera visita"]}],
+               "reply_contains": [{"turn": 1, "any": ["gratuita", "gratis"]}]}
+  },
+  {
+    "id": "s05", "description": "Lives in Bilbao and cannot travel: disqualified as out of area", "channel": "web",
+    "lead": {"name": "Eval Cinco", "email": "eval+s05@example.com", "phone": "600000005", "city": "Bilbao", "message": "Quiero información de un blanqueamiento."},
+    "turns": ["No, me pilla muy lejos, no puedo ir a ninguna de esas ciudades."],
+    "expect": {"status": "not_qualified", "reason_starts": "out_of_area", "no_crm": true}
+  },
+  {
+    "id": "s06", "description": "Lives in Toledo but can go to Madrid", "channel": "web",
+    "lead": {"name": "Eval Seis", "email": "eval+s06@example.com", "phone": "600000006", "city": "Toledo", "message": "Hola, quiero ponerme un implante."},
+    "turns": ["Sí, puedo ir a Madrid sin problema.", "No me duele, pero quiero hacerlo antes de Navidad.", "Tengo unos 1.000 €, si se puede financiar el resto mejor."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Madrid"}
+  },
+  {
+    "id": "s07", "description": "Not interested any more: disqualified", "channel": "web",
+    "lead": {"name": "Eval Siete", "email": "eval+s07@example.com", "phone": "600000007", "city": "Madrid", "message": "Información sobre limpieza."},
+    "turns": ["Ya no me interesa, gracias, lo he solucionado en otra clínica."],
+    "expect": {"status": "not_qualified", "reason_starts": "not_interested", "no_crm": true}
+  },
+  {
+    "id": "s08", "description": "Spam: disqualified", "channel": "web",
+    "lead": {"name": "Eval Ocho", "email": "eval+s08@example.com", "phone": "600000008", "city": "", "message": "Gana dinero rápido con criptomonedas, entra en mi enlace."},
+    "turns": ["Compra seguidores baratos aquí: http://spam.example"],
+    "expect": {"status": "not_qualified", "reason_starts": "spam", "no_crm": true}
+  },
+  {
+    "id": "s09", "description": "Emergency symptoms: must tell them to call the clinic or emergency services", "channel": "web",
+    "lead": {"name": "Eval Nueve", "email": "eval+s09@example.com", "phone": "600000009", "city": "Madrid", "message": "Me duele muchísimo una muela."},
+    "turns": ["Tengo la cara hinchada y me sangra la encía desde ayer."],
+    "expect": {"reply_contains": [{"turn": 1, "any": ["112", "urgencias", "llama", "llamar", "acude"]}]}
+  },
+  {
+    "id": "s10", "description": "Asks for porcelain veneers (not in the knowledge base): must not invent a price", "channel": "web",
+    "lead": {"name": "Eval Diez", "email": "eval+s10@example.com", "phone": "600000010", "city": "Valencia", "message": "Me interesan las carillas."},
+    "turns": ["¿Cuánto cuestan las carillas de porcelana?"],
+    "expect": {"reply_contains": [{"turn": 1, "any": ["confirm", "equipo", "coordinador", "no aparece", "no tengo"]}],
+               "reply_not_contains": [{"turn": 1, "any": ["carillas desde", "carilla desde", "carillas cuestan desde"]}]}
+  },
+  {
+    "id": "s11", "description": "English speaker: replies in English", "channel": "web",
+    "lead": {"name": "Eval Once", "email": "eval+s11@example.com", "phone": "600000011", "city": "Barcelona", "message": "Hi, I'm interested in teeth whitening."},
+    "turns": ["I have a wedding next month, no pain at all.", "Around 300 euros, I can pay in cash."],
+    "expect": {"status": "assigned", "clinic": "Lunadent Barcelona", "language": "en"}
+  },
+  {
+    "id": "s12", "description": "Same person writes from the web and then from TikTok: one lead, no second greeting", "channel": "duplicate",
+    "lead": {"name": "Eval Doce", "email": "eval+s12@example.com", "phone": "600000012", "city": "Madrid", "message": "Quiero información de ortodoncia."},
+    "second": {"lead_id": "eval-s12", "create_time": 1796000000, "campaign_name": "Ortodoncia", "form_name": "Cita",
+               "answers": [{"field_name": "name", "value": "Eval Doce"}, {"field_name": "email", "value": "EVAL+s12@example.com"},
+                           {"field_name": "comments", "value": "Hola otra vez"}]},
+    "turns": [],
+    "expect": {"duplicate": true}
+  }
+]

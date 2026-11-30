@@ -136,6 +136,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

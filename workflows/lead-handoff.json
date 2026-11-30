@@ -2,7 +2,7 @@
   "name": "Lead · Handoff",
   "nodes": [
     {
-      "id": "c408a24a-a8e2-4f36-80de-8f1d13b61aa8",
+      "id": "858f7e8e-40a6-409d-903e-8f3025030d1b",
       "name": "When the assistant hands off",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -31,13 +31,16 @@
             },
             {
               "name": "summary"
+            },
+            {
+              "name": "last_message"
             }
           ]
         }
       }
     },
     {
-      "id": "1804e7e3-b246-4a3f-bd3f-c3ae15dc7e8b",
+      "id": "dff0358f-071a-489c-bb3c-44b31b4fc354",
       "name": "Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -51,7 +54,7 @@
       }
     },
     {
-      "id": "92b0e7a7-1610-4c20-abd1-e7f039eb1faa",
+      "id": "f6887b77-cbba-4952-a2c3-d93ddefea2fa",
       "name": "Find clinic",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -75,7 +78,7 @@
       }
     },
     {
-      "id": "3e271316-c2a8-48ff-b3ec-a3cfc82c7d0a",
+      "id": "f94a5bfc-e740-4ad5-a8b0-23ddee2a5437",
       "name": "Save qualification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -98,7 +101,7 @@
       }
     },
     {
-      "id": "41d7a742-72a5-43f7-a261-ab7707c0ad1d",
+      "id": "5cb85ab1-910c-4245-b084-72df8158dad7",
       "name": "Has a clinic?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -116,7 +119,7 @@
           },
           "conditions": [
             {
-              "id": "07e16f94-4725-4f08-aef5-2c8fc6d64c50",
+              "id": "dc0d7ffb-8c68-4a9a-b661-eab1fb21213c",
               "leftValue": "={{ $json.status === 'qualified' }}",
               "rightValue": "",
               "operator": {
@@ -132,7 +135,7 @@
       }
     },
     {
-      "id": "799c0daa-c6b3-4ac5-b6ec-96fea02f05d1",
+      "id": "6a5868e6-d1cf-452a-b195-b0fc667519ee",
       "name": "Upsert contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -159,7 +162,7 @@
       }
     },
     {
-      "id": "56fa731d-d615-4794-8b40-6ba94687381c",
+      "id": "62635ec4-7527-4462-a644-a04b60704d6a",
       "name": "Build deal request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -173,7 +176,7 @@
       }
     },
     {
-      "id": "1d785dac-15ee-4702-90ad-d89e773c38c6",
+      "id": "5af89e3d-0fa1-4957-a739-866474fffae3",
       "name": "Create or update deal",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -200,7 +203,7 @@
       }
     },
     {
-      "id": "8f8d7eba-6b74-42f2-a2ff-9626492a5c55",
+      "id": "f45f778c-0f16-457a-b457-ecf5ff9aa5f3",
       "name": "Save CRM ids",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -223,7 +226,7 @@
       }
     },
     {
-      "id": "a66b5215-7251-4c08-95a6-9c62e379332d",
+      "id": "151409cd-e3d4-4f84-a04b-bfb843473c8a",
       "name": "Load conversation",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -246,7 +249,7 @@
       }
     },
     {
-      "id": "6db84bf4-17f1-49bb-810c-140d96805c4d",
+      "id": "c9d11622-3d65-41a3-9f64-1fe460e76886",
       "name": "Write notification",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -256,11 +259,11 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// The message for the clinic coordinator\nconst l = $('Save CRM ids').first().json;\nconst clinic = $('Find clinic').first().json;\nconst conversation = $('Load conversation').all().map(i => i.json).filter(m => m.who)\n  .map(m => `${m.who}: ${m.content}`).join('\\n');\nconst es = { low: 'baja', medium: 'media', high: 'alta', hot: 'alta', warm: 'media', cold: 'baja' };\nconst budgetEs = { low: 'bajo', medium: 'medio', high: 'alto', unknown: 'sin indicar' };\nconst subject = `[Prioridad ${es[l.priority]}] Nuevo paciente: ${l.full_name || l.email} · ${l.treatment}`;\nconst body = [\n  `Hola ${clinic.coordinator_name},`,\n  '',\n  `Luna ha cualificado un nuevo paciente para ${clinic.name}.`,\n  '',\n  `Resumen: ${l.reason}`,\n  `Tratamiento: ${l.treatment} · Urgencia: ${es[l.urgency]} · Presupuesto: ${budgetEs[l.budget]}`,\n  `Prioridad: ${es[l.priority]} (puntuación ${l.score}/100)`,\n  `Contacto: ${l.full_name || ''} · ${l.email || ''} · ${l.phone || ''}`,\n  `HubSpot: contacto ${l.crm_contact_id}, negocio ${l.crm_deal_id}`,\n  '',\n  'Conversación:',\n  conversation,\n].join('\\n');\nreturn [{ json: { lead_id: l.id, location_id: clinic.id, recipient: clinic.coordinator_email, subject, body } }];\n"
+        "jsCode": "// The message for the clinic coordinator\nconst l = $('Save CRM ids').first().json;\nconst clinic = $('Find clinic').first().json;\nconst turns = $('Load conversation').all().map(i => i.json).filter(m => m.who).map(m => `${m.who}: ${m.content}`);\n// The patient's latest message is not in memory yet (it is saved when the assistant finishes replying)\nconst last = $('When the assistant hands off').first().json.last_message;\nif (last) turns.push(`Paciente: ${last}`);\nconst conversation = turns.join('\\n');\nconst es = { low: 'baja', medium: 'media', high: 'alta', hot: 'alta', warm: 'media', cold: 'baja' };\nconst budgetEs = { low: 'bajo', medium: 'medio', high: 'alto', unknown: 'sin indicar' };\nconst subject = `[Prioridad ${es[l.priority]}] Nuevo paciente: ${l.full_name || l.email} · ${l.treatment}`;\nconst body = [\n  `Hola ${clinic.coordinator_name},`,\n  '',\n  `Luna ha cualificado un nuevo paciente para ${clinic.name}.`,\n  '',\n  `Resumen: ${l.reason}`,\n  `Tratamiento: ${l.treatment} · Urgencia: ${es[l.urgency]} · Presupuesto: ${budgetEs[l.budget]}`,\n  `Prioridad: ${es[l.priority]} (puntuación ${l.score}/100)`,\n  `Contacto: ${l.full_name || ''} · ${l.email || ''} · ${l.phone || ''}`,\n  `HubSpot: contacto ${l.crm_contact_id}, negocio ${l.crm_deal_id}`,\n  '',\n  'Conversación:',\n  conversation,\n].join('\\n');\nreturn [{ json: { lead_id: l.id, location_id: clinic.id, recipient: clinic.coordinator_email, subject, body } }];\n"
       }
     },
     {
-      "id": "a74fa9ea-071f-4b1b-b6e2-0c78a2f9414d",
+      "id": "817de7e7-91f0-4872-ba5d-02398491bf3f",
       "name": "Save notification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -283,7 +286,7 @@
       }
     },
     {
-      "id": "aa10fd24-f9d1-4151-b40d-e4caa632bb5f",
+      "id": "dbc0f18e-1bcf-4dda-90d9-f3b8dca56f8c",
       "name": "Return handoff done",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -297,7 +300,7 @@
       }
     },
     {
-      "id": "2a2948f6-5aae-40d1-a3c3-ebec5e8fa1d2",
+      "id": "f33c3ea1-762d-40b3-b558-5c8a022532a3",
       "name": "Log CRM error",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -320,7 +323,7 @@
       }
     },
     {
-      "id": "e021a185-980e-4ec9-948c-3c66da8f71df",
+      "id": "b80af10a-ba9e-485a-bed2-2b4bdf5b311e",
       "name": "Return CRM error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -334,7 +337,7 @@
       }
     },
     {
-      "id": "fceb7f83-1995-406d-8a8f-835e116118d1",
+      "id": "509a4030-e373-40fe-a0a7-de96fbcbe656",
       "name": "Return needs review",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -516,6 +519,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

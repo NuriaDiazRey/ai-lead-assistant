@@ -15,7 +15,14 @@
         "httpMethod": "POST",
         "path": "lead/web",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9ImRxUNA8Sb17Wdb",
+          "name": "Webhook API key"
+        }
       }
     },
     {
@@ -80,7 +87,7 @@
       }
     },
     {
-      "id": "60211ea8-8c6f-4e54-b517-11b0f5cd67a1",
+      "id": "23282a7b-af58-42ad-9732-d9eaa8403943",
       "name": "Only new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -94,7 +101,7 @@
       }
     },
     {
-      "id": "9180ab24-97d8-436c-b782-c3a98ec415ca",
+      "id": "cad704d3-5625-470d-93c5-54d2d270d2f5",
       "name": "Start assistant",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
@@ -182,6 +189,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }
