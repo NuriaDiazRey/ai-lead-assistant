@@ -85,7 +85,7 @@ CREATE TABLE lead_events (
   id          BIGSERIAL PRIMARY KEY,
   lead_id     UUID NOT NULL REFERENCES leads (id) ON DELETE CASCADE,
   event_type  TEXT NOT NULL
-              CHECK (event_type IN ('received', 'duplicate', 'qualified', 'sent_to_crm', 'assigned', 'notified', 'error')),
+              CHECK (event_type IN ('received', 'duplicate', 'qualified', 'disqualified', 'sent_to_crm', 'assigned', 'notified', 'error')),
   channel     TEXT,                           -- web, meta, tiktok, ... (for received/duplicate)
   payload     JSONB,                          -- the data exactly as it arrived / was produced
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()

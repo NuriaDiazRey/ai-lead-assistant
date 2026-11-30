@@ -80,7 +80,7 @@
       }
     },
     {
-      "id": "49c4c50c-3a8f-441e-a058-f5bd5da40394",
+      "id": "46d7db79-126d-4ea5-857d-3320de29ebf5",
       "name": "Only new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -94,7 +94,7 @@
       }
     },
     {
-      "id": "c0054e43-a6a6-4214-beda-0aca56002f01",
+      "id": "880829f5-e07d-4213-a183-b045a89317ae",
       "name": "Start assistant",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,

@@ -1,0 +1,123 @@
+{
+  "name": "Lead · Disqualify",
+  "nodes": [
+    {
+      "id": "faf3fc0b-6f15-4706-b974-7415410cbba4",
+      "name": "When the assistant disqualifies",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "lead_id"
+            },
+            {
+              "name": "reason"
+            },
+            {
+              "name": "note"
+            },
+            {
+              "name": "city"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "31dad5d6-c7c9-4cb5-a17b-310a7d3d8028",
+      "name": "Check reason",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Accept only the known reasons, so reports stay clean\nconst allowed = ['out_of_area', 'not_interested', 'spam', 'other'];\nreturn { ...$json, reason: allowed.includes($json.reason) ? $json.reason : 'other' };\n"
+      }
+    },
+    {
+      "id": "eca8232d-d7d5-4ee4-bc20-3e84b97b18cc",
+      "name": "Close lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Close the lead: Lunadent cannot help, so no CRM and no coordinator notification\nWITH updated AS (\n  UPDATE leads SET\n    status = 'not_qualified',\n    reason = $2 || COALESCE(': ' || NULLIF($3, ''), ''),\n    city   = COALESCE(NULLIF($4, ''), city)\n  WHERE id = $1::uuid\n  RETURNING id\n),\nevent AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  SELECT id, 'disqualified', jsonb_build_object('reason', $2, 'note', $3, 'city', NULLIF($4, '')) FROM updated\n)\nSELECT id FROM updated;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.lead_id, $json.reason, $json.note || \"\", $json.city || \"\"] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "93af8f96-d87b-4737-a99e-e19b4a00c2f3",
+      "name": "Return to assistant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { response: `Lead closed as not qualified (${$('Check reason').first().json.reason}). Say goodbye kindly; do not ask more questions.` } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "When the assistant disqualifies": {
+      "main": [
+        [
+          {
+            "node": "Check reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check reason": {
+      "main": [
+        [
+          {
+            "node": "Close lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close lead": {
+      "main": [
+        [
+          {
+            "node": "Return to assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
