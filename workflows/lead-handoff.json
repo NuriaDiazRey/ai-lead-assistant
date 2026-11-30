@@ -2,7 +2,7 @@
   "name": "Lead · Handoff",
   "nodes": [
     {
-      "id": "858f7e8e-40a6-409d-903e-8f3025030d1b",
+      "id": "d79abe1d-94eb-4274-8a0d-c8d837cce59f",
       "name": "When the assistant hands off",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -34,13 +34,19 @@
             },
             {
               "name": "last_message"
+            },
+            {
+              "name": "starts_at"
+            },
+            {
+              "name": "appointment_kind"
             }
           ]
         }
       }
     },
     {
-      "id": "dff0358f-071a-489c-bb3c-44b31b4fc354",
+      "id": "ba679337-da6a-4931-8906-41c046ba4a08",
       "name": "Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -54,7 +60,7 @@
       }
     },
     {
-      "id": "f6887b77-cbba-4952-a2c3-d93ddefea2fa",
+      "id": "d9d6c1c7-793e-4d0d-b869-6f984d972229",
       "name": "Find clinic",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -65,7 +71,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- Routing rule lives in data: which clinic serves this city\nSELECT id, name, coordinator_name, coordinator_email\nFROM locations\nWHERE active AND lower(translate(city, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')) = $1\nLIMIT 1;\n",
+        "query": "-- Routing rule lives in data: which clinic serves this city\nSELECT id, name, coordinator_name, coordinator_email, address, hubspot_owner_id\nFROM locations\nWHERE active AND lower(translate(city, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')) = $1\nLIMIT 1;\n",
         "options": {
           "queryReplacement": "={{ [$json.city_key] }}"
         }
@@ -78,7 +84,7 @@
       }
     },
     {
-      "id": "f94a5bfc-e740-4ad5-a8b0-23ddee2a5437",
+      "id": "7b282240-dc6f-4c75-a035-dbc0ee00733a",
       "name": "Save qualification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -101,7 +107,7 @@
       }
     },
     {
-      "id": "5cb85ab1-910c-4245-b084-72df8158dad7",
+      "id": "3a46dfeb-409a-462f-a8eb-7f1d3176906c",
       "name": "Has a clinic?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -119,7 +125,7 @@
           },
           "conditions": [
             {
-              "id": "dc0d7ffb-8c68-4a9a-b661-eab1fb21213c",
+              "id": "a16f5728-4134-4d3f-aebe-360d5cd022e5",
               "leftValue": "={{ $json.status === 'qualified' }}",
               "rightValue": "",
               "operator": {
@@ -135,13 +141,84 @@
       }
     },
     {
-      "id": "6a5868e6-d1cf-452a-b195-b0fc667519ee",
+      "id": "9e96dbc8-6155-401a-a251-752e23d352bb",
+      "name": "Book appointment",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Book the visit if the assistant passed a slot. Two safety nets that do not depend on the model:\n--  * the slot must have been shown to the patient in an earlier message (so the assistant cannot book on its own\n--    in the same turn it found the slots: the patient has to choose);\n--  * the unique index on (clinic, start time) makes a double booking impossible.\nWITH offered AS (\n  SELECT EXISTS (\n    SELECT 1 FROM chat_messages m\n    WHERE m.session_id = $1 AND m.message->>'type' = 'ai'\n      AND m.message->>'content' LIKE '%' || to_char(NULLIF($3, '')::timestamptz AT TIME ZONE 'Europe/Madrid', 'HH24:MI') || '%'\n  ) AS ok\n),\nbooked AS (\n  INSERT INTO appointments (lead_id, location_id, starts_at, kind)\n  SELECT $1::uuid, $2::int, NULLIF($3, '')::timestamptz, COALESCE(NULLIF($4, ''), 'first_visit')\n  WHERE NULLIF($3, '') IS NOT NULL AND (SELECT ok FROM offered)\n  ON CONFLICT DO NOTHING\n  RETURNING id, starts_at, kind\n),\nlogged AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  SELECT $1::uuid, 'appointment_booked', jsonb_build_object('appointment_id', id, 'starts_at', starts_at, 'kind', kind) FROM booked\n)\nSELECT NULLIF($3, '') IS NOT NULL AS requested,\n       (SELECT ok FROM offered) AS offered,\n       EXISTS (SELECT 1 FROM booked) AS booked,\n       (SELECT starts_at FROM booked) AS starts_at,\n       (SELECT kind FROM booked) AS kind;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Save qualification').first().json.id, String($('Find clinic').first().json.id), $('When the assistant hands off').first().json.starts_at || '', $('When the assistant hands off').first().json.appointment_kind || ''] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "146de969-9b56-4df4-ae20-0757ae634dc4",
+      "name": "Slot taken?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb37e97a-151c-4f2c-80c0-19e70a8039b2",
+              "leftValue": "={{ $json.requested && !$json.booked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fbde056f-75d7-455e-95e8-d768d3d70345",
+      "name": "Return slot taken",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Not booked: either the patient has not chosen that time yet, or someone else booked it a moment ago\nconst offered = $('Book appointment').first().json.offered;\nreturn [{ json: { response: offered\n  ? 'That slot has just been taken. Call find_slots again and offer the new options.'\n  : 'Not booked: the patient has not chosen this slot yet. Show the slots as buttons and wait for them to pick one before calling book_appointment.' } }];\n"
+      }
+    },
+    {
+      "id": "cd767d26-f0d7-4235-9549-11fa1cab2787",
       "name": "Upsert contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "onError": "continueErrorOutput",
       "position": [
-        1100,
+        1540,
         -100
       ],
       "parameters": {
@@ -162,27 +239,27 @@
       }
     },
     {
-      "id": "62635ec4-7527-4462-a644-a04b60704d6a",
+      "id": "cfad7153-7dd0-4252-98d0-19ec7001f9ab",
       "name": "Build deal request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
+        1760,
         -100
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Request for HubSpot: create the deal, or update it if this lead already has one\nconst l = $('Save qualification').first().json;\nconst clinic = $('Find clinic').first().json;\nconst properties = {\n  dealname: `${l.treatment} · ${l.full_name || l.email} (${clinic.name})`,\n  pipeline: 'default',\n  dealstage: 'qualifiedtobuy',\n  description: `${l.reason}\nUrgencia: ${l.urgency} · Presupuesto: ${l.budget} · Prioridad: ${l.priority} (${l.score}/100)`,\n};\nif (l.crm_deal_id) {\n  return [{ json: { method: 'PATCH', url: `https://api.hubapi.com/crm/v3/objects/deals/${l.crm_deal_id}`, body: { properties } } }];\n}\n// A new deal is associated with the contact (association type 3 = deal to contact)\nconst contactId = $('Upsert contact').first().json.results[0].id;\nreturn [{ json: { method: 'POST', url: 'https://api.hubapi.com/crm/v3/objects/deals', body: { properties,\n  associations: [{ to: { id: contactId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }] } } }];\n"
+        "jsCode": "// Request for HubSpot: create the deal, or update it if this lead already has one\nconst l = $('Save qualification').first().json;\nconst clinic = $('Find clinic').first().json;\nconst appt = $('Book appointment').first().json;\nconst properties = {\n  dealname: `${l.treatment} · ${l.full_name || l.email} (${clinic.name})`,\n  pipeline: 'default',\n  // A booked visit goes straight to \"Appointment scheduled\"; a callback request stays in \"Qualified to buy\"\n  dealstage: appt.booked ? 'appointmentscheduled' : 'qualifiedtobuy',\n  description: `${l.reason}\nUrgencia: ${l.urgency} · Presupuesto: ${l.budget} · Prioridad: ${l.priority} (${l.score}/100)` +\n    (appt.booked ? `\\nCita: ${new Date(appt.starts_at).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}` : ''),\n};\nif (l.crm_deal_id) {\n  return [{ json: { method: 'PATCH', url: `https://api.hubapi.com/crm/v3/objects/deals/${l.crm_deal_id}`, body: { properties } } }];\n}\n// A new deal is associated with the contact (association type 3 = deal to contact)\nconst contactId = $('Upsert contact').first().json.results[0].id;\nreturn [{ json: { method: 'POST', url: 'https://api.hubapi.com/crm/v3/objects/deals', body: { properties,\n  associations: [{ to: { id: contactId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }] } } }];\n"
       }
     },
     {
-      "id": "5af89e3d-0fa1-4957-a739-866474fffae3",
+      "id": "f319ace3-ab9b-4969-90a0-84e097a042f1",
       "name": "Create or update deal",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "onError": "continueErrorOutput",
       "position": [
-        1540,
+        1980,
         -100
       ],
       "parameters": {
@@ -203,12 +280,12 @@
       }
     },
     {
-      "id": "f45f778c-0f16-457a-b457-ecf5ff9aa5f3",
+      "id": "ed66e58f-5a8e-4803-bc57-d17ddbbd089c",
       "name": "Save CRM ids",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1540,
+        2200,
         -100
       ],
       "parameters": {
@@ -226,12 +303,87 @@
       }
     },
     {
-      "id": "151409cd-e3d4-4f84-a04b-bfb843473c8a",
+      "id": "09822c98-a4b7-4709-9d86-248a3440f3d3",
+      "name": "Booked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "046e13fc-98dc-470e-87bd-f98666b7e695",
+              "leftValue": "={{ $('Book appointment').first().json.booked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f8794097-1936-40e0-86a6-077c8fc59aee",
+      "name": "Build meeting",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -260
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The visit also goes into HubSpot as a meeting on the contact and the deal,\n// assigned to the clinic coordinator (if they are a HubSpot user) so it shows in their agenda.\nconst appt = $('Book appointment').first().json;\nconst clinic = $('Find clinic').first().json;\nconst l = $('Save qualification').first().json;\nconst crm = $('Save CRM ids').first().json;\nconst start = new Date(appt.starts_at);\nconst end = new Date(start.getTime() + 30 * 60 * 1000);\nconst kind = appt.kind === 'emergency' ? 'Urgencia' : 'Primera visita';\nconst properties = {\n  hs_timestamp: start.toISOString(),\n  hs_meeting_title: `${kind} · ${l.full_name || l.email} · ${l.treatment}`,\n  hs_meeting_body: `${l.reason}\\nAgendada por Luna (asistente de Lunadent).`,\n  hs_meeting_start_time: start.toISOString(),\n  hs_meeting_end_time: end.toISOString(),\n  hs_meeting_location: `${clinic.name}, ${clinic.address}`,\n  hs_meeting_outcome: 'SCHEDULED',\n};\nif (clinic.hubspot_owner_id) properties.hubspot_owner_id = String(clinic.hubspot_owner_id);\n// Association types: 200 = meeting to contact, 212 = meeting to deal\nreturn [{ json: { properties, associations: [\n  { to: { id: crm.crm_contact_id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 200 }] },\n  { to: { id: crm.crm_deal_id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 212 }] },\n] } }];\n"
+      }
+    },
+    {
+      "id": "f1a19a61-d7fe-4243-9739-c46b1448430f",
+      "name": "Create meeting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2860,
+        -260
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/meetings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "7e2zItngqh5YW7Oh",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "id": "7e43f641-578b-43f5-8698-4bd770196b2f",
       "name": "Load conversation",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1760,
+        3080,
         -100
       ],
       "parameters": {
@@ -249,33 +401,33 @@
       }
     },
     {
-      "id": "c9d11622-3d65-41a3-9f64-1fe460e76886",
+      "id": "177ca39f-2115-4c15-a0ee-07b01681a54a",
       "name": "Write notification",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        3300,
         -100
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// The message for the clinic coordinator\nconst l = $('Save CRM ids').first().json;\nconst clinic = $('Find clinic').first().json;\nconst turns = $('Load conversation').all().map(i => i.json).filter(m => m.who).map(m => `${m.who}: ${m.content}`);\n// The patient's latest message is not in memory yet (it is saved when the assistant finishes replying)\nconst last = $('When the assistant hands off').first().json.last_message;\nif (last) turns.push(`Paciente: ${last}`);\nconst conversation = turns.join('\\n');\nconst es = { low: 'baja', medium: 'media', high: 'alta', hot: 'alta', warm: 'media', cold: 'baja' };\nconst budgetEs = { low: 'bajo', medium: 'medio', high: 'alto', unknown: 'sin indicar' };\nconst subject = `[Prioridad ${es[l.priority]}] Nuevo paciente: ${l.full_name || l.email} · ${l.treatment}`;\nconst body = [\n  `Hola ${clinic.coordinator_name},`,\n  '',\n  `Luna ha cualificado un nuevo paciente para ${clinic.name}.`,\n  '',\n  `Resumen: ${l.reason}`,\n  `Tratamiento: ${l.treatment} · Urgencia: ${es[l.urgency]} · Presupuesto: ${budgetEs[l.budget]}`,\n  `Prioridad: ${es[l.priority]} (puntuación ${l.score}/100)`,\n  `Contacto: ${l.full_name || ''} · ${l.email || ''} · ${l.phone || ''}`,\n  `HubSpot: contacto ${l.crm_contact_id}, negocio ${l.crm_deal_id}`,\n  '',\n  'Conversación:',\n  conversation,\n].join('\\n');\nreturn [{ json: { lead_id: l.id, location_id: clinic.id, recipient: clinic.coordinator_email, subject, body } }];\n"
+        "jsCode": "// The message for the clinic coordinator\nconst l = $('Save CRM ids').first().json;\nconst clinic = $('Find clinic').first().json;\nconst turns = $('Load conversation').all().map(i => i.json).filter(m => m.who).map(m => `${m.who}: ${m.content}`);\n// The patient's latest message is not in memory yet (it is saved when the assistant finishes replying)\nconst last = $('When the assistant hands off').first().json.last_message;\nif (last) turns.push(`Paciente: ${last}`);\nconst conversation = turns.join('\\n');\nconst es = { low: 'baja', medium: 'media', high: 'alta', hot: 'alta', warm: 'media', cold: 'baja' };\nconst budgetEs = { low: 'bajo', medium: 'medio', high: 'alto', unknown: 'sin indicar' };\nconst appt = $('Book appointment').first().json;\nconst when = appt.booked ? new Date(appt.starts_at).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : null;\nconst subject = appt.booked\n  ? `[Cita ${when}] ${l.full_name || l.email} · ${l.treatment}`\n  : `[Llamar · prioridad ${es[l.priority]}] ${l.full_name || l.email} · ${l.treatment}`;\nconst body = [\n  `Hola ${clinic.coordinator_name},`,\n  '',\n  appt.booked\n    ? `Luna ha agendado una ${appt.kind === 'emergency' ? 'visita de urgencia' : 'primera visita'} en ${clinic.name}: ${when}.`\n    : `Luna ha cualificado un paciente para ${clinic.name} que prefiere que le llaméis.`,\n  '',\n  `Resumen: ${l.reason}`,\n  `Tratamiento: ${l.treatment} · Urgencia: ${es[l.urgency]} · Presupuesto: ${budgetEs[l.budget]}`,\n  `Prioridad: ${es[l.priority]} (puntuación ${l.score}/100)`,\n  `Contacto: ${l.full_name || ''} · ${l.email || ''} · ${l.phone || ''}`,\n  `HubSpot: contacto ${l.crm_contact_id}, negocio ${l.crm_deal_id}` + (appt.booked ? ' · la cita está en tu agenda de HubSpot' : ''),\n  '',\n  'Conversación:',\n  conversation,\n].join('\\n');\nreturn [{ json: { lead_id: l.id, location_id: clinic.id, recipient: clinic.coordinator_email, subject, body, booked: appt.booked } }];\n"
       }
     },
     {
-      "id": "817de7e7-91f0-4872-ba5d-02398491bf3f",
+      "id": "eefc4dc0-5bea-4a8d-af4c-a090ff55a45d",
       "name": "Save notification",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2200,
+        3520,
         -100
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH notification AS (\n  INSERT INTO notifications (lead_id, location_id, recipient, subject, body)\n  VALUES ($1::uuid, $2::int, $3, $4, $5)\n  RETURNING id, lead_id\n),\nassigned AS (\n  UPDATE leads SET status = 'assigned' WHERE id = $1::uuid RETURNING id\n),\nevents AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  VALUES ($1::uuid, 'assigned', jsonb_build_object('location_id', $2::int, 'coordinator', $3)),\n         ($1::uuid, 'notified', jsonb_build_object('notification_id', (SELECT id FROM notification), 'recipient', $3))\n)\nSELECT id FROM notification;\n",
+        "query": "WITH notification AS (\n  INSERT INTO notifications (lead_id, location_id, recipient, subject, body)\n  VALUES ($1::uuid, $2::int, $3, $4, $5)\n  RETURNING id, lead_id\n),\nassigned AS (\n  UPDATE leads SET status = CASE WHEN $6::boolean THEN 'booked' ELSE 'assigned' END WHERE id = $1::uuid RETURNING id\n),\nevents AS (\n  INSERT INTO lead_events (lead_id, event_type, payload)\n  VALUES ($1::uuid, 'assigned', jsonb_build_object('location_id', $2::int, 'coordinator', $3)),\n         ($1::uuid, 'notified', jsonb_build_object('notification_id', (SELECT id FROM notification), 'recipient', $3))\n)\nSELECT id FROM notification;\n",
         "options": {
-          "queryReplacement": "={{ [$json.lead_id, $json.location_id, $json.recipient, $json.subject, $json.body] }}"
+          "queryReplacement": "={{ [$json.lead_id, $json.location_id, $json.recipient, $json.subject, $json.body, String($json.booked)] }}"
         }
       },
       "credentials": {
@@ -286,26 +438,26 @@
       }
     },
     {
-      "id": "dbc0f18e-1bcf-4dda-90d9-f3b8dca56f8c",
+      "id": "eac13246-f21f-4093-939b-d53cdbcb5f46",
       "name": "Return handoff done",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
+        3740,
         -100
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// What the assistant receives back\nconst clinic = $('Find clinic').first().json;\nconst l = $('Save qualification').first().json;\nreturn [{ json: { response: `Handoff done. Clinic: ${clinic.name}. Coordinator: ${clinic.coordinator_name}. Priority: ${l.priority}.` } }];\n"
+        "jsCode": "// What the assistant receives back\nconst clinic = $('Find clinic').first().json;\nconst appt = $('Book appointment').first().json;\nconst fmt = iso => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });\nconst response = appt.booked\n  ? `Appointment booked: ${fmt(appt.starts_at)} at ${clinic.name}, ${clinic.address}. The coordinator ${clinic.coordinator_name} has been notified.`\n  : `Handoff done, no appointment booked. ${clinic.coordinator_name} from ${clinic.name} will call them.`;\nreturn [{ json: { response } }];\n"
       }
     },
     {
-      "id": "f33c3ea1-762d-40b3-b558-5c8a022532a3",
+      "id": "b87abd28-78ee-4015-b64c-560ba7e23d5b",
       "name": "Log CRM error",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1760,
+        2200,
         140
       ],
       "parameters": {
@@ -323,12 +475,12 @@
       }
     },
     {
-      "id": "b80af10a-ba9e-485a-bed2-2b4bdf5b311e",
+      "id": "0c1a7136-1e35-4940-a7da-9bc9e48582bf",
       "name": "Return CRM error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2420,
         140
       ],
       "parameters": {
@@ -337,7 +489,7 @@
       }
     },
     {
-      "id": "509a4030-e373-40fe-a0a7-de96fbcbe656",
+      "id": "fabcc85c-db5a-42ee-8d55-b80607d661c3",
       "name": "Return needs review",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -447,7 +599,7 @@
       "main": [
         [
           {
-            "node": "Load conversation",
+            "node": "Booked?",
             "type": "main",
             "index": 0
           }
@@ -498,11 +650,80 @@
         ]
       ]
     },
+    "Booked?": {
+      "main": [
+        [
+          {
+            "node": "Build meeting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build meeting": {
+      "main": [
+        [
+          {
+            "node": "Create meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create meeting": {
+      "main": [
+        [
+          {
+            "node": "Load conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book appointment": {
+      "main": [
+        [
+          {
+            "node": "Slot taken?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slot taken?": {
+      "main": [
+        [
+          {
+            "node": "Return slot taken",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Has a clinic?": {
       "main": [
         [
           {
-            "node": "Upsert contact",
+            "node": "Book appointment",
             "type": "main",
             "index": 0
           }
@@ -519,7 +740,6 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
     "errorWorkflow": "RL5IV8wf5Iji7wXv"
   }
 }

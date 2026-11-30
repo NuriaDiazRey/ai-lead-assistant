@@ -1,0 +1,72 @@
+[
+  {
+    "file": "system-error-handler.json",
+    "id": "RL5IV8wf5Iji7wXv",
+    "activate": true
+  },
+  {
+    "file": "lead-save.json",
+    "id": "PKU2uSlVLR6lcvvh",
+    "activate": true
+  },
+  {
+    "file": "assistant-first-message.json",
+    "id": "w9M873K7Aa91flnB",
+    "activate": true
+  },
+  {
+    "file": "knowledge-search.json",
+    "id": "WllfJEsPy07gZ2n8",
+    "activate": true
+  },
+  {
+    "file": "lead-quote.json",
+    "id": "EnvVGZxTShp7DiHD",
+    "activate": true
+  },
+  {
+    "file": "lead-slots.json",
+    "id": "ZBpV4eznwy0kHIVP",
+    "activate": true
+  },
+  {
+    "file": "lead-handoff.json",
+    "id": "fe8ryOFArrzalfxZ",
+    "activate": true
+  },
+  {
+    "file": "lead-disqualify.json",
+    "id": "tLQLv1r1RGUl1FnS",
+    "activate": true
+  },
+  {
+    "file": "intake-web-form.json",
+    "id": "EGXMta8zvIIkk55E",
+    "activate": true
+  },
+  {
+    "file": "intake-meta-lead-ads.json",
+    "id": "pddalDQOWzgqLbyz",
+    "activate": true
+  },
+  {
+    "file": "intake-tiktok-lead-gen.json",
+    "id": "921wrS2njyJExwbM",
+    "activate": true
+  },
+  {
+    "file": "assistant-conversation.json",
+    "id": "zrCb9aGbpmJOl41N",
+    "activate": true
+  },
+  {
+    "file": "knowledge-ingest.json",
+    "id": "tS6rfTwHmDR54vld",
+    "activate": true
+  },
+  {
+    "file": "demo-api.json",
+    "id": "AiKnuimMmWTf5Weu",
+    "activate": true
+  }
+]

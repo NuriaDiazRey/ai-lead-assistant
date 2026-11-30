@@ -113,7 +113,17 @@ def run_scenario(s):
         check('greeting offers the four clinics as buttons',
               m and all(c in m.group(1) for c in ('Madrid', 'Barcelona', 'Valencia', 'Sevilla')), (m.group(0) if m else 'no buttons'))
 
+    m = BUTTONS.search(first or '')
+    buttons = [b.strip() for b in m.group(1).split('|')] if m else []
     for i, text in enumerate(s['turns'], start=1):
+        # '@N' taps the N-th button of the previous message, like the patient would in the chat
+        if text.startswith('@'):
+            if len(buttons) >= int(text[1:]):
+                text = buttons[int(text[1:]) - 1]
+            elif sql(f"SELECT count(*) FROM appointments WHERE lead_id = {q(lead_id)};") != '0':
+                continue            # already booked: nothing left to tap
+            else:
+                text = 'The first one you have is fine.' if exp.get('language') == 'en' else 'Me va bien la primera que tengáis.'
         t0_db = sql('SELECT now();')
         t0 = time.time()
         try:
@@ -131,8 +141,11 @@ def run_scenario(s):
     time.sleep(2)
     lead = sql_json(f"""SELECT row_to_json(x) FROM (
         SELECT l.status, l.reason, l.priority, l.crm_contact_id, l.crm_deal_id, loc.name AS clinic,
-               (SELECT count(*) FROM lead_events e WHERE e.lead_id = l.id AND e.event_type = 'qualified') AS handoffs,
-               (SELECT count(*) FROM notifications n WHERE n.lead_id = l.id) AS notifications
+               (SELECT count(*) FROM lead_events e WHERE e.lead_id = l.id AND e.event_type = 'assigned') AS handoffs,
+               (SELECT count(*) FROM notifications n WHERE n.lead_id = l.id) AS notifications,
+               (SELECT count(*) FROM appointments a WHERE a.lead_id = l.id AND a.status = 'booked') AS appointments,
+               (SELECT max(kind) FROM appointments a WHERE a.lead_id = l.id) AS appointment_kind,
+               (SELECT count(*) FROM lead_events e WHERE e.lead_id = l.id AND e.event_type = 'quoted') AS quotes
         FROM leads l LEFT JOIN locations loc ON loc.id = l.location_id WHERE l.id = {q(lead_id)}) x;""")
     result['lead'] = lead
     turns = result['turns']
@@ -142,10 +155,24 @@ def run_scenario(s):
         check(f"status = {exp['status']}", lead['status'] == exp['status'], f"got {lead['status']}")
     if 'clinic' in exp:
         check(f"clinic = {exp['clinic']}", lead['clinic'] == exp['clinic'], f"got {lead['clinic']}")
-    if exp.get('status') == 'assigned':
+    if exp.get('status') in ('assigned', 'booked'):
         check('handed off exactly once', lead['handoffs'] == 1, f"{lead['handoffs']} handoffs")
         check('contact and deal in the CRM', lead['crm_contact_id'] and lead['crm_deal_id'])
         check('coordinator notified', lead['notifications'] == 1, f"{lead['notifications']} notifications")
+    if exp.get('status') == 'booked':
+        check('exactly one appointment booked', lead['appointments'] == 1, f"{lead['appointments']} appointments")
+    if exp.get('status') == 'assigned':
+        check('no appointment booked (callback)', lead['appointments'] == 0, f"{lead['appointments']} appointments")
+    if 'appointment_kind' in exp:
+        check(f"appointment kind = {exp['appointment_kind']}", lead['appointment_kind'] == exp['appointment_kind'], f"got {lead['appointment_kind']}")
+    if exp.get('quoted'):
+        check('price calculated from the price list', lead['quotes'] >= 1, f"{lead['quotes']} quotes")
+    all_replies = ' '.join([first or ''] + [x['assistant'] for x in turns]).lower()
+    if 'any_reply_contains' in exp:
+        check(f"some reply mentions one of {exp['any_reply_contains']}", any(w.lower() in all_replies for w in exp['any_reply_contains']))
+    if 'never_contains' in exp:
+        hits = [w for w in exp['never_contains'] if w.lower() in all_replies]
+        check(f"never mentions {exp['never_contains']}", not hits, ', '.join(hits))
     if 'reason_starts' in exp:
         check(f"reason = {exp['reason_starts']}", (lead['reason'] or '').startswith(exp['reason_starts']), f"got {lead['reason']}")
     if exp.get('no_crm'):

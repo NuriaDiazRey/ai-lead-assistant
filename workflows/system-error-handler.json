@@ -2,7 +2,7 @@
   "name": "System · Error handler",
   "nodes": [
     {
-      "id": "f9cb6363-bf4e-49af-a118-98a0e0cf8e81",
+      "id": "1b864a0c-6b9e-4f3c-999f-d0ea65de1db7",
       "name": "When any workflow fails",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "f913b7ca-8c63-496b-9853-ccc625b81993",
+      "id": "3962ab29-3742-4ca5-9c73-534ff12a1dce",
       "name": "Log error",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,

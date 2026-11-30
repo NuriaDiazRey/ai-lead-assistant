@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunadent · AI Lead Assistant demo</title>
+<style>
+  :root {
+    --bg: #eef2f4; --panel: #ffffff; --ink: #14212b; --muted: #61707c; --line: #dfe5ea;
+    --brand: #0f3d4c; --brand-2: #1d7f8c; --mint: #2bb3a3; --bubble-in: #ffffff; --bubble-out: #d9f5ef;
+    --chat-bg: #e8efec; --ok: #1f9d6b; --warn: #c27c0e; --bad: #c0392b;
+    --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); }
+  header { background: var(--brand); color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+  header .brand { font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+  header .brand span { color: var(--mint); }
+  header small { opacity: .75; margin-left: 10px; font-weight: 400; }
+  header button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  main { display: grid; grid-template-columns: 320px 1fr 360px; gap: 18px; padding: 18px; height: calc(100vh - 58px); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; overflow: auto; }
+  h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select { width: 100%; font: 15px var(--font); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fbfcfd; }
+  textarea { resize: vertical; min-height: 70px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+  .tabs button { flex: 1; padding: 8px; border: 1px solid var(--line); background: #fbfcfd; border-radius: 9px; cursor: pointer; font: 600 13px var(--font); color: var(--muted); }
+  .tabs button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .primary { width: 100%; margin-top: 16px; background: var(--mint); color: #fff; border: 0; border-radius: 10px; padding: 11px; font: 600 15px var(--font); cursor: pointer; }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+
+  /* Chat */
+  .chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  .chat-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--brand-2), var(--mint)); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .chat-head b { display: block; }
+  .chat-head small { color: var(--muted); }
+  .messages { flex: 1; overflow-y: auto; padding: 22px; background: var(--chat-bg); display: flex; flex-direction: column; gap: 8px; }
+  .empty { margin: auto; color: var(--muted); text-align: center; max-width: 360px; line-height: 1.5; }
+  .msg { max-width: 72%; padding: 9px 13px; border-radius: 12px; line-height: 1.45; font-size: 15px; white-space: pre-wrap; box-shadow: 0 1px 1px rgba(0,0,0,.06); animation: pop .2s ease; }
+  .msg.ai { background: var(--bubble-in); align-self: flex-start; border-top-left-radius: 4px; }
+  .msg.human { background: var(--bubble-out); align-self: flex-end; border-top-right-radius: 4px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-start; max-width: 72%; animation: pop .2s ease; }
+  .buttons button { background: #fff; color: var(--brand-2); border: 1px solid var(--brand-2); border-radius: 18px; padding: 7px 14px; font: 600 14px var(--font); cursor: pointer; }
+  .buttons button:hover { background: var(--brand-2); color: #fff; }
+  .typing { align-self: flex-start; background: #fff; padding: 10px 14px; border-radius: 12px; display: flex; gap: 4px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: #9aa6af; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .25; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .composer { display: flex; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+  .composer input { flex: 1; border-radius: 22px; padding: 11px 16px; }
+  .composer button { background: var(--mint); color: #fff; border: 0; border-radius: 22px; padding: 0 20px; font: 600 15px var(--font); cursor: pointer; }
+  .composer button:disabled, .composer input:disabled { opacity: .5; }
+
+  /* Behind the scenes */
+  .status { display: inline-block; padding: 4px 10px; border-radius: 12px; font: 600 13px var(--font); background: #e9eef2; color: var(--muted); }
+  .status.booked, .status.assigned, .status.in_crm, .status.qualified { background: #dff5ea; color: var(--ok); }
+  .status.not_qualified, .status.needs_review { background: #fdecea; color: var(--bad); }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 14px; margin: 14px 0; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .appt { border: 1px solid #b9e4cf; background: #effaf4; border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+  .appt b { display: block; margin-bottom: 2px; }
+  .timeline { list-style: none; padding: 0; margin: 0 0 16px; }
+  .timeline li { padding: 6px 0 6px 18px; position: relative; font-size: 14px; border-left: 2px solid var(--line); margin-left: 5px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--mint); }
+  .timeline li small { color: var(--muted); margin-left: 6px; }
+  .search { background: #f6f9fa; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 8px; }
+  .search b { display: block; margin-bottom: 4px; }
+  .search div { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  dialog { border: 0; border-radius: 14px; padding: 22px; width: 420px; }
+  dialog::backdrop { background: rgba(10, 30, 40, .45); }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } .chat { height: 70vh; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Luna<span>dent</span> <small>AI Lead Assistant · demo</small></div>
+  <button id="settingsBtn" type="button">Ajustes</button>
+</header>
+
+<main>
+  <!-- 1. Simulate a lead arriving from a channel -->
+  <section class="card">
+    <h2>1 · Llega un contacto</h2>
+    <div class="tabs" id="channelTabs">
+      <button type="button" data-ch="web" class="on">Web</button>
+      <button type="button" data-ch="meta">Meta</button>
+      <button type="button" data-ch="tiktok">TikTok</button>
+    </div>
+    <form id="leadForm">
+      <label>Nombre</label><input name="name" required value="Sara Gil">
+      <label>Correo</label><input name="email" type="email" required>
+      <label>Teléfono</label><input name="phone" value="">
+      <label>Ciudad (opcional)</label><input name="city" placeholder="Déjala vacía para ver los botones">
+      <label>Mensaje</label><textarea name="message">Hola, me interesa la ortodoncia invisible.</textarea>
+      <button class="primary" id="sendLead" type="submit">Enviar formulario</button>
+    </form>
+    <p class="hint">Simula el envío del formulario de la web o de un anuncio. El asistente escribe al momento por el chat, como haría por WhatsApp.</p>
+  </section>
+
+  <!-- 2. The conversation -->
+  <section class="card chat">
+    <div class="chat-head">
+      <div class="avatar">L</div>
+      <div><b>Luna · Lunadent</b><small id="chatSub">Asistente virtual</small></div>
+    </div>
+    <div class="messages" id="messages">
+      <p class="empty">Envía el formulario de la izquierda y Luna empezará la conversación.</p>
+    </div>
+    <form class="composer" id="composer">
+      <input id="text" placeholder="Escribe un mensaje…" autocomplete="off" disabled>
+      <button id="sendBtn" disabled>Enviar</button>
+    </form>
+  </section>
+
+  <!-- 3. What the system is doing -->
+  <section class="card">
+    <h2>2 · Por dentro</h2>
+    <div id="inside"><p class="muted">Aquí verás el estado del lead, cada paso del sistema y lo que busca Luna en la información de la clínica.</p></div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <h2>Ajustes</h2>
+  <label>URL de n8n</label><input id="baseUrl" value="http://localhost:5678">
+  <label>Clave de los webhooks (WEBHOOK_SECRET del .env)</label><input id="apiKey" type="password">
+  <button class="primary" id="saveSettings" type="button">Guardar</button>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {
+  get base() { return localStorage.getItem('baseUrl') || 'http://localhost:5678'; },
+  get key() { return localStorage.getItem('apiKey') || ''; },
+};
+let channel = 'web', leadId = null, seen = 0, pollTimer = null, busy = false;
+
+// ---------- settings (the key stays in this browser only)
+function openSettings() { $('#baseUrl').value = store.base; $('#apiKey').value = store.key; $('#settings').showModal(); }
+$('#settingsBtn').onclick = openSettings;
+$('#saveSettings').onclick = () => {
+  localStorage.setItem('baseUrl', $('#baseUrl').value.replace(/\/$/, ''));
+  localStorage.setItem('apiKey', $('#apiKey').value.trim());
+  $('#settings').close();
+};
+if (!store.key) openSettings();
+document.querySelector('[name=email]').value = `demo+${Date.now().toString(36)}@example.com`;
+
+async function api(path, body) {
+  const res = await fetch(`${store.base}/webhook/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', 'X-Api-Key': store.key },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+// ---------- 1. the lead arrives, in the format of each channel
+$('#channelTabs').onclick = e => {
+  if (!e.target.dataset.ch) return;
+  channel = e.target.dataset.ch;
+  document.querySelectorAll('#channelTabs button').forEach(b => b.classList.toggle('on', b === e.target));
+};
+function payloadFor(f) {
+  if (channel === 'meta') return { id: 'demo-' + Date.now(), created_time: new Date().toISOString(), ad_name: 'Demo', form_id: 'demo',
+    field_data: [['full_name', f.name], ['email', f.email], ['phone_number', f.phone], ['city', f.city], ['que_tratamiento_te_interesa', f.message]]
+      .filter(([, v]) => v).map(([name, v]) => ({ name, values: [v] })) };
+  if (channel === 'tiktok') return { lead_id: 'demo-' + Date.now(), create_time: Math.floor(Date.now() / 1000), campaign_name: 'Demo', form_name: 'Demo',
+    answers: [['name', f.name], ['email', f.email], ['phone_number', f.phone], ['city', f.city], ['comments', f.message]]
+      .filter(([, v]) => v).map(([field_name, value]) => ({ field_name, value })) };
+  return f;
+}
+$('#leadForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  $('#sendLead').disabled = true;
+  try {
+    const r = await api(`lead/${channel}`, payloadFor(f));
+    leadId = r.lead_id; seen = 0;
+    $('#messages').innerHTML = '';
+    $('#chatSub').textContent = r.is_new ? 'escribiendo…' : 'ya existía este contacto';
+    showTyping(true);
+    startPolling();
+  } catch (err) { alert('No se pudo enviar: ' + err.message); }
+  $('#sendLead').disabled = false;
+};
+
+// ---------- 2. the conversation
+function bubble(m) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + m.role;
+  d.textContent = m.text;
+  $('#messages').appendChild(d);
+}
+function showButtons(buttons) {
+  document.querySelectorAll('.buttons').forEach(b => b.remove());
+  if (!buttons || !buttons.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'buttons';
+  buttons.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => send(t); wrap.appendChild(b); });
+  $('#messages').appendChild(wrap);
+}
+function showTyping(on) {
+  document.querySelectorAll('.typing').forEach(t => t.remove());
+  if (on) { const t = document.createElement('div'); t.className = 'typing'; t.innerHTML = '<i></i><i></i><i></i>'; $('#messages').appendChild(t); }
+  $('#messages').scrollTop = $('#messages').scrollHeight;
+}
+function enableInput(on) { $('#text').disabled = !on; $('#sendBtn').disabled = !on; if (on) $('#text').focus(); }
+
+async function refresh() {
+  if (!leadId) return;
+  try {
+    const h = await api(`demo/history?lead_id=${leadId}`);
+    const msgs = h.messages || [];
+    if (msgs.length > seen && !busy) {
+      showTyping(false);
+      msgs.slice(seen).forEach(bubble);
+      seen = msgs.length;
+      const last = msgs[msgs.length - 1];
+      showButtons(last.role === 'ai' ? last.buttons : []);
+      $('#chatSub').textContent = 'en línea';
+      enableInput(true);
+      $('#messages').scrollTop = $('#messages').scrollHeight;
+    }
+    renderInside(await api(`demo/status?lead_id=${leadId}`));
+  } catch (err) { console.warn(err); }
+}
+function startPolling() { clearInterval(pollTimer); refresh(); pollTimer = setInterval(refresh, 2500); }
+
+async function send(text) {
+  if (!text || !leadId || busy) return;
+  busy = true;
+  showButtons([]);
+  bubble({ role: 'human', text }); seen++;
+  $('#text').value = ''; enableInput(false); showTyping(true);
+  $('#chatSub').textContent = 'escribiendo…';
+  try {
+    const r = await api('chat', { lead_id: leadId, message: text });
+    showTyping(false);
+    bubble({ role: 'ai', text: r.reply }); seen++;
+    // the history also contains the tool messages we hide; resync the counter with it
+    const h = await api(`demo/history?lead_id=${leadId}`); seen = (h.messages || []).length;
+    showButtons(r.buttons);
+  } catch (err) { showTyping(false); bubble({ role: 'ai', text: '⚠️ ' + err.message }); }
+  busy = false; enableInput(true); $('#chatSub').textContent = 'en línea';
+  $('#messages').scrollTop = $('#messages').scrollHeight;
+  refresh();
+}
+$('#composer').onsubmit = e => { e.preventDefault(); send($('#text').value.trim()); };
+
+// ---------- 3. behind the scenes
+const LABEL = { received: 'Contacto recibido', duplicate: 'Contacto repetido (mismo lead)', qualified: 'Cualificado', disqualified: 'Descartado',
+  quoted: 'Presupuesto orientativo calculado', appointment_booked: 'Cita reservada', sent_to_crm: 'Enviado a HubSpot (negocio + cita en la agenda)', assigned: 'Asignado a su clínica', notified: 'Coordinador avisado', error: 'Error registrado' };
+const STATUS = { new: 'Nuevo', qualified: 'Cualificado', not_qualified: 'Descartado', needs_review: 'Revisar', in_crm: 'En HubSpot', assigned: 'Pendiente de llamada', booked: 'Cita agendada' };
+const ES = { low: 'baja', medium: 'media', high: 'alta', unknown: 'sin indicar', hot: 'alta', warm: 'media', cold: 'baja' };
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function renderInside(s) {
+  if (!s || !s.lead) return;
+  const l = s.lead;
+  const kv = [['Canal', l.source_channel], ['Clínica', l.clinic], ['Tratamiento', l.treatment], ['Urgencia', ES[l.urgency] || l.urgency], ['Presupuesto', ES[l.budget] || l.budget],
+    ['Puntuación', l.score != null ? `${l.score}/100 · prioridad ${ES[l.priority] || l.priority}` : null], ['HubSpot', l.crm_deal_id ? `negocio ${l.crm_deal_id}` : null], ['Motivo', l.status === 'not_qualified' ? l.reason : null]]
+    .filter(([, v]) => v != null && v !== '').map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('');
+  const a = s.appointment;
+  const appt = a ? `<div class="appt"><b>📅 ${a.kind === 'emergency' ? 'Urgencia' : 'Primera visita gratuita'}</b>${esc(new Date(a.starts_at).toLocaleString('es-ES',
+      { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}<br>${esc(a.clinic)} · ${esc(a.address)}</div>` : '';
+  const quotes = (s.quotes || []).map(x => `<span>Precio</span><span>${esc(x.name || x.treatment)}${x.units > 1 ? ' × ' + x.units : ''}: desde ${Number(x.total).toLocaleString('es-ES')} €</span>`).join('');
+  const events = (s.events || []).map(e => `<li>${LABEL[e.event_type] || e.event_type}<small>${new Date(e.created_at).toLocaleTimeString()}</small></li>`).join('');
+  const searches = (s.searches || []).map(r => `<div class="search"><b>🔎 “${esc(r.query)}”</b>${(r.results || []).slice(0, 3)
+      .map(c => `<div><span>${esc(c.heading_path.split(' > ').pop())}</span><span>${Number(c.relevance).toFixed(2)}</span></div>`).join('')}</div>`).join('');
+  $('#inside').innerHTML = `<span class="status ${l.status}">${STATUS[l.status] || l.status}</span>
+    ${appt}
+    <div class="kv">${kv}${quotes}</div>
+    <h2>Pasos</h2><ul class="timeline">${events}</ul>
+    ${searches ? `<h2>Lo que buscó Luna</h2>${searches}` : ''}`;
+}
+</script>
+</body>
+</html>

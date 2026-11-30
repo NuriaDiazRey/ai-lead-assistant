@@ -15,7 +15,9 @@
         "httpMethod": "POST",
         "path": "lead/tiktok",
         "responseMode": "responseNode",
-        "options": {},
+        "options": {
+          "allowedOrigins": "*"
+        },
         "authentication": "headerAuth"
       },
       "credentials": {
@@ -87,7 +89,7 @@
       }
     },
     {
-      "id": "243983c9-354b-47d5-aab0-fce3761748c2",
+      "id": "362809ac-2663-46b2-a065-e9b0c14f3995",
       "name": "Only new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -101,7 +103,7 @@
       }
     },
     {
-      "id": "50369b7b-d86a-45d2-bde3-0fbafe1159d1",
+      "id": "da89f0b4-aad9-4cca-a1fa-a86e3878a26d",
       "name": "Start assistant",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,

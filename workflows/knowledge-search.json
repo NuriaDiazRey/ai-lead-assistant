@@ -2,7 +2,7 @@
   "name": "Knowledge · Search",
   "nodes": [
     {
-      "id": "ea5f3329-1f76-435b-b5b9-0f4fc90bcb6a",
+      "id": "49eddd7a-dcf2-40ea-af80-522f35b9b609",
       "name": "When called by the assistant",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "1f6956a2-90d6-4463-b347-5615f0f08b42",
+      "id": "1aeda168-6477-4d39-a5a2-9ed1b2d8df35",
       "name": "Start",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -39,7 +39,7 @@
       }
     },
     {
-      "id": "5925166b-52bf-49ad-a831-3e0a84144b8c",
+      "id": "2ec6394e-cfcf-4f97-a5c2-b07ec2007d50",
       "name": "Embed query",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -65,7 +65,7 @@
       }
     },
     {
-      "id": "0fd9011d-23d6-4912-9b60-4a2cfa18dbce",
+      "id": "d070aa0c-dca1-495f-8e16-220b476b1d10",
       "name": "Hybrid search",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -88,7 +88,7 @@
       }
     },
     {
-      "id": "44636da9-1065-4b95-b4ac-21aecc76ef9e",
+      "id": "db36e1d3-06ca-42b1-9a75-3b73cf70e23b",
       "name": "Prepare rerank",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -102,7 +102,7 @@
       }
     },
     {
-      "id": "469e9f58-49aa-477a-a02c-fa7a7cd821c3",
+      "id": "dec10fdd-d4e7-4854-88d1-59044201889c",
       "name": "Rerank",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -128,7 +128,7 @@
       }
     },
     {
-      "id": "d2bc6ec8-b116-4eb2-9c63-cf6efbf178d6",
+      "id": "02958067-b27a-4a63-9e00-205c496b9904",
       "name": "Format result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -142,7 +142,7 @@
       }
     },
     {
-      "id": "f3f20a82-1f0c-420b-b159-1214008263d1",
+      "id": "368d97c5-3345-4948-9237-7796d678ae85",
       "name": "Log retrieval",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -165,7 +165,7 @@
       }
     },
     {
-      "id": "2e6e4f77-a136-4964-bbe6-b2c162397fab",
+      "id": "27e46c62-4307-45fb-9d81-34a7f6a0aecf",
       "name": "Return to assistant",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

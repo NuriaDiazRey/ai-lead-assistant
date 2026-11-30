@@ -15,7 +15,9 @@
         "httpMethod": "POST",
         "path": "lead/web",
         "responseMode": "responseNode",
-        "options": {},
+        "options": {
+          "allowedOrigins": "*"
+        },
         "authentication": "headerAuth"
       },
       "credentials": {
@@ -87,7 +89,7 @@
       }
     },
     {
-      "id": "23282a7b-af58-42ad-9732-d9eaa8403943",
+      "id": "fc60f0db-0d21-4d2a-9b05-560a855c54d9",
       "name": "Only new leads",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -101,7 +103,7 @@
       }
     },
     {
-      "id": "cad704d3-5625-470d-93c5-54d2d270d2f5",
+      "id": "b6b96780-e939-48ce-8c58-265c99150c97",
       "name": "Start assistant",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,

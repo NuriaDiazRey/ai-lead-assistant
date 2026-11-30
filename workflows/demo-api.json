@@ -1,0 +1,213 @@
+{
+  "name": "Demo · API",
+  "nodes": [
+    {
+      "id": "e18d3f8a-90af-486c-80f1-a06571d2863f",
+      "name": "History",
+      "webhookId": "d4b29d94-9401-4225-8b4d-9675312a16cc",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "demo/history",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9ImRxUNA8Sb17Wdb",
+          "name": "Webhook API key"
+        }
+      }
+    },
+    {
+      "id": "990b5f09-fdd0-4c73-8018-a58eaa34fd92",
+      "name": "Load messages",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "alwaysOutputData": true,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT message->>'type' AS type, message->>'content' AS content\nFROM chat_messages\nWHERE session_id = $1\n  AND message->>'type' IN ('human', 'ai')\n  AND coalesce(message->>'content', '') NOT IN ('', '[]')\nORDER BY id;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.query.lead_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "0cc11ba4-5572-4d63-b296-91e8010a9ff0",
+      "name": "Format messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Conversation for the chat page: patient and assistant messages, with buttons split from the text\nconst messages = $input.all().map(i => i.json).filter(m => m.type).map(m => {\n  const match = (m.content || '').match(/\\[\\[BUTTONS:\\s*([^\\]]+)\\]\\]/i);\n  return {\n    role: m.type === 'ai' ? 'ai' : 'human',\n    text: (m.content || '').replace(/\\[\\[BUTTONS:[^\\]]*\\]\\]/gi, '').trim(),\n    buttons: match ? match[1].split('|').map(b => b.trim()).filter(Boolean) : [],\n  };\n});\nreturn [{ json: { messages } }];\n"
+      }
+    },
+    {
+      "id": "b2d6b431-1432-411a-80ed-807bfacd3fce",
+      "name": "Respond history",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "1df81c7a-20f9-43b9-8048-dcdd597c85ae",
+      "name": "Status",
+      "webhookId": "504d0c84-16e6-45bb-85b2-18a48969d680",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "demo/status",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9ImRxUNA8Sb17Wdb",
+          "name": "Webhook API key"
+        }
+      }
+    },
+    {
+      "id": "14c25f6c-740a-4bda-8e31-ee7369d83e1d",
+      "name": "Load status",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        240
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'lead', (SELECT row_to_json(x) FROM (\n             SELECT l.status, l.source_channel, l.treatment, l.urgency, l.budget, l.score, l.priority, l.reason,\n                    l.crm_contact_id, l.crm_deal_id, loc.name AS clinic\n             FROM leads l LEFT JOIN locations loc ON loc.id = l.location_id\n             WHERE l.id = $1::uuid) x),\n  'events', (SELECT coalesce(json_agg(json_build_object('event_type', event_type, 'created_at', created_at) ORDER BY id), '[]')\n             FROM lead_events WHERE lead_id = $1::uuid),\n  'appointment', (SELECT row_to_json(a) FROM (\n             SELECT ap.starts_at, ap.kind, loc.name AS clinic, loc.address\n             FROM appointments ap JOIN locations loc ON loc.id = ap.location_id\n             WHERE ap.lead_id = $1::uuid AND ap.status = 'booked' ORDER BY ap.id DESC LIMIT 1) a),\n  'quotes', (SELECT coalesce(json_agg(e.payload || jsonb_build_object('name', t.name) ORDER BY e.id), '[]')\n             FROM lead_events e LEFT JOIN treatments t ON t.code = e.payload->>'treatment'\n             WHERE e.lead_id = $1::uuid AND e.event_type = 'quoted'),\n  'searches', (SELECT coalesce(json_agg(json_build_object('query', query, 'results', results) ORDER BY id DESC), '[]')\n               FROM (SELECT * FROM kb_retrievals WHERE lead_id = $1::uuid ORDER BY id DESC LIMIT 3) r)\n) AS status;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.query.lead_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "e17f644f-1ae1-4dde-940a-90006fb33615",
+      "name": "Respond status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        240
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.status }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "History": {
+      "main": [
+        [
+          {
+            "node": "Load messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load messages": {
+      "main": [
+        [
+          {
+            "node": "Format messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format messages": {
+      "main": [
+        [
+          {
+            "node": "Respond history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status": {
+      "main": [
+        [
+          {
+            "node": "Load status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load status": {
+      "main": [
+        [
+          {
+            "node": "Respond status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
+  }
+}

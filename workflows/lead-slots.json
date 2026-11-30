@@ -1,0 +1,97 @@
+{
+  "name": "Lead · Slots",
+  "nodes": [
+    {
+      "id": "c34f1723-2ac8-4399-a9ad-c1de25a5887d",
+      "name": "When the assistant looks for slots",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "clinic"
+            },
+            {
+              "name": "kind"
+            },
+            {
+              "name": "preference"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bbe3d74d-90a3-4e7b-b6c9-6bf1f03b118c",
+      "name": "Find free slots",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "alwaysOutputData": true,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Free 30-minute slots in the clinic's opening hours (Europe/Madrid), next 14 days\nWITH loc AS (\n  SELECT id FROM locations\n  WHERE active AND lower(translate(city, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')) = lower(translate($1, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU'))\n),\ndays AS (\n  SELECT d::date AS day\n  FROM generate_series((now() AT TIME ZONE 'Europe/Madrid')::date, (now() AT TIME ZONE 'Europe/Madrid')::date + 13, interval '1 day') d\n),\nslots AS (\n  SELECT loc.id AS location_id, days.day,\n         (gs AT TIME ZONE 'Europe/Madrid') AS starts_at,\n         extract(hour FROM gs) + extract(minute FROM gs) / 60.0 AS hour_local,\n         extract(isodow FROM days.day) AS weekday\n  FROM loc\n  JOIN days ON true\n  JOIN clinic_hours h ON h.location_id = loc.id AND h.weekday = extract(isodow FROM days.day)\n  CROSS JOIN LATERAL generate_series(days.day + h.opens, days.day + h.closes - interval '30 minutes', interval '30 minutes') gs\n),\nfree AS (\n  SELECT s.* FROM slots s\n  WHERE s.starts_at > now() + CASE WHEN $2 = 'emergency' THEN interval '30 minutes' ELSE interval '18 hours' END\n    AND NOT EXISTS (SELECT 1 FROM appointments a\n                    WHERE a.location_id = s.location_id AND a.starts_at = s.starts_at AND a.status = 'booked')\n    AND CASE $3 WHEN 'morning'   THEN s.hour_local < 14\n                WHEN 'afternoon' THEN s.hour_local >= 14\n                WHEN 'saturday'  THEN s.weekday = 6\n                ELSE true END\n),\n-- First visits: one slot per day on three different days, alternating morning and afternoon.\n-- Emergencies: the three earliest slots.\npicked AS (\n  SELECT DISTINCT ON (day) * FROM free\n  WHERE $2 <> 'emergency'\n  ORDER BY day, abs(hour_local - CASE WHEN $3 = 'afternoon' OR ($3 NOT IN ('morning', 'saturday') AND extract(day FROM day)::int % 2 = 0)\n                                      THEN 17.5 ELSE 10.5 END)\n)\nSELECT starts_at, hour_local, weekday FROM (\n  (SELECT starts_at, hour_local, weekday FROM picked ORDER BY starts_at LIMIT 3)\n  UNION ALL\n  (SELECT starts_at, hour_local, weekday FROM free WHERE $2 = 'emergency' ORDER BY starts_at LIMIT 3)\n) x\nORDER BY starts_at;\n",
+        "options": {
+          "queryReplacement": "={{ [$json.clinic, $json.kind === 'emergency' ? 'emergency' : 'first_visit', ['morning','afternoon','saturday'].includes($json.preference) ? $json.preference : 'any'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "TEfOxiaziOze2ONg",
+          "name": "Lead router DB"
+        }
+      }
+    },
+    {
+      "id": "9ec0674d-da63-4aae-945b-5141fa5c25d8",
+      "name": "Write slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Slots as the patient reads them (\"jue 4 dic · 17:30\") plus the exact time to book\nconst days = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];\nconst months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];\nconst slots = $input.all().map(i => i.json).filter(s => s.starts_at).map(s => {\n  // Format in Madrid time\n  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric',\n    month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(s.starts_at)).map(p => [p.type, p.value]));\n  const d = new Date(new Date(s.starts_at).toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));\n  return { label: `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${parts.hour}:${parts.minute}`, starts_at: new Date(s.starts_at).toISOString() };\n});\nif (!slots.length) return [{ json: { response: 'No free slots for that preference in the next 14 days (for example, the clinic may be closed on Saturdays). Tell the person and call find_slots again with preference any.' } }];\nconst list = slots.map(s => `- ${s.label} → starts_at=${s.starts_at}`).join('\\n');\nreturn [{ json: { response: `Free slots:\\n${list}\\nOffer them as buttons using the labels, then stop and wait for the patient to choose. Only after they pick one (in their next message), call book_appointment with its exact starts_at.` } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "When the assistant looks for slots": {
+      "main": [
+        [
+          {
+            "node": "Find free slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find free slots": {
+      "main": [
+        [
+          {
+            "node": "Write slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "RL5IV8wf5Iji7wXv"
+  }
+}
