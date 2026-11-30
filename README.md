@@ -6,7 +6,9 @@ Built with **n8n**, **PostgreSQL + pgvector**, **OpenAI**, **Cohere Rerank** and
 
 > Demo company: **Lunadent**, a fictional dental clinic group with clinics in Madrid, Barcelona, Valencia and Sevilla. All data is synthetic.
 
-<!-- DEMO GIF: a lead arrives, Luna chats with buttons, the lead appears in HubSpot -->
+![Demo: a lead asks about invisible orthodontics, gets the price, picks a clinic and a slot, and the visit is booked](docs/demo.gif)
+
+*A real run of the demo page: the patient gets an orientative price, chooses Valencia and a slot, and the visit is booked. The right panel shows each step behind the scenes (quote, booking, HubSpot deal and meeting, coordinator notified). [Final screen in full size](docs/demo-booked.png).*
 
 ## What it does
 
